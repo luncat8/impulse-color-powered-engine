@@ -1,0 +1,42 @@
+
+minimal css html
+
+game
+multiple circles on map
+no friction, inertial Newtonian motion, keep impulses
+player control one circle
+player set direction and mass, throw this mass as a new circle and move by insertion in opposite direction. this work as impulse engine.
+
+circle has one of few symbols inside.
+circles collision:
+player consume circles with his symbol (join together).
+collision between different symbols - win bigger circle.
+opposite symbol - annihilate same amounts of same color components, remains rest
+
+show direction, mass and speed of impulse as bar length and phantom size
+
+aim in cursor direction
+
+aim on press, launch on double click
+
+change speed with mouse wheel
+change mass with time, reset mass on press
+
+[x] draw predicted trajectory current
+[x] draw predicted trajectory after launch
+[] intersected trajectories with other circles
+
+B color is used to accelerate mass: it works like magnet in solenoid. without B, engine cant push propellant.
+
+R is fuel. burn R in generator, get energy source, store energy in G
+
+G store charge
+
+GUI to change burn speed
+
+generator do not separate color, but burn and throw whole mix e.g. rgb 0.5,0.8,0.1 is ok for fuel but not good for propellant. burnt mix removed from circle.
+
+for engine possible to choose which mix it use. remainder stays. conserve amount.
+
+draw normalized color
+

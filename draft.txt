@@ -52,6 +52,15 @@ quarks move until intersect with same color nebula. nebula accept only same colo
 when nebulas overlaps the overlapping area created mode density of quarks and this cause more probability of condense.
 think what i miss to make it good looking, positioning and interesting.
 
+each captured quark transfers its *tangential* momentum into the nebula's
+
+Nebulae breathe (ring radius grows with mass), drift slowly,
+
+Player-safe clearance and metaball render:
+each quark create density around it. + maybe some ring base level. overlapping this density wit other nebula may spawn circles. player and other existing circles has temporal decrement on the map around it - it visible as metaball subtraction and in these area low spawn probability.
+
+moving quark may create minimal nebulae in clear area.
+
 
 ## implement camera zoom
 

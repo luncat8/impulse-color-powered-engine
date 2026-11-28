@@ -57,9 +57,15 @@ getObj().data().action()
 	// edit for: key maps, bind changes
 - relevance is decided from head -12. never read a full file just to learn what it is.
 
-- keep this map updated when ownership changes:
-	main.js — owns boot/wiring only. edit for load order, boot, wiring.
-	ui.js — owns <ui concern>. edit for <ui changes>.
+- keep this map updated when ownership changes (planned owners across 0.1–0.4, gui.1):
+	main.js — owns boot, loop, and wiring only.
+	world.js — owns circle SoA pool, arena walls, symbols, continuous collisions.
+	engine.js — owns R generator, G charge, B% propellant speed cap, impulse launch.
+	controls.js — owns cursor aim, hold/dblclick mouse state, wheel, -=[]\ keys.
+	predict.js — owns wall-bounced trajectories and swept circle intersections.
+	flux.js — owns annihilation quarks, vacuum flux grid, delayed pair nucleation.
+	render.js — owns canvas 2D camera, circles, telegraphs, trajectories, flux visuals.
+	hud.js — owns #hud burn-speed and propellant RGB mix DOM controls.
 - new code goes to its owner, never appended "because the file is already there". no owner exists -> new file + header + map entry.
 - Keep files under ~600 lines where practical. Go beyond that only with a reason
 - moves are pure moves: contiguous ranges, snap to enclosing declarations, no behavior change.
@@ -129,10 +135,8 @@ getObj().data().action()
 
 ## current workstream
 
-[rewritten each phase, never accumulated. only constraints that matter right now. delete lines that stopped mattering.]
-
-e.g. splitting ui.js per plan 0.4: dom_smoke after each move, benches at end only.
-e.g. experiment loader derives scripts from index.html and runs them in one VM context.
+Active next: `0.2.0-plan.md` (RGB engine, generator, controls) -> `gui.1.0-plan.md` (HUD) -> `0.3.0-plan.md` (trajectories/intersections) -> `0.4.0-plan.md` (quarks/flux/pair nucleation). Done: `archive/0.1.0-plan.md`.
+Note: `index.html` binds `window.canv`; use `ui_*` ids for HUD elements and never name globals `canv`.
 
 ## housekeeping
 

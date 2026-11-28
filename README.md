@@ -1,4 +1,7 @@
+# Impulse Color Engine
 
+Open `index.html` directly in a browser (`file://`) or serve the directory over HTTP:
 
-## this project
-
+```sh
+python3 -m http.server 8000
+```

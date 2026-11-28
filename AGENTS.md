@@ -65,7 +65,8 @@ getObj().data().action()
 	predict.js — owns wall-bounced trajectories and swept circle intersections.
 	flux.js — owns annihilation quarks, vacuum flux grid, delayed pair nucleation.
 	render.js — owns canvas 2D camera, circles, telegraphs, trajectories, flux visuals.
-	hud.js — owns #ui_panel burn-speed and propellant RGB mix DOM controls.
+	hud.js — owns #ui_panel burn-speed, propellant RGB mix, and flux field checkbox DOM controls.
+	settings.js — owns #set_panel tunable registry, clipboard token export, reset-to-defaults.
 - new code goes to its owner, never appended "because the file is already there". no owner exists -> new file + header + map entry.
 - Keep files under ~600 lines where practical. Go beyond that only with a reason
 - moves are pure moves: contiguous ranges, snap to enclosing declarations, no behavior change.
@@ -135,7 +136,7 @@ getObj().data().action()
 
 ## current workstream
 
-Active next: `0.4.0-plan.md` (annihilation quarks, vacuum flux grid, delayed pair nucleation). Done: `0.1.0`, `0.2.0`, `gui.1.0`, `0.3.0` (`archive/`).
+Active next: `0.4.0-plan.md` (quark flux, nebula rings, metaball field, pair nucleation). Then `0.6.0` (retune: yield 80000, ENGINE_GAIN 8, burn-to-quarks), `0.5.0` (camera zoom), `gui.2.0` (settings panel + ⧉ export). Done: `0.1.0`, `0.2.0`, `gui.1.0`, `0.3.0` (`archive/`).
 Note: `index.html` binds `window[id]`; use `ui_*` ids for HUD elements and run `node experiments/boot_smoke.js` whenever `index.html` or globals change.
 
 ## housekeeping

@@ -1,5 +1,5 @@
-// owns: L1 deterministic 3000-step closed-ecology verification of flux.js conservation and pair nucleation
-// edit for: RGB budget across circles/quarks/reservoir/grid, pair neutrality, and player clearance checks
+// owns: L1 deterministic closed-ecology verification of flux.js conservation, pair nucleation, and background-noise spawning
+// edit for: RGB budget across circles/quarks/reservoir/grid minus injected noise, pair neutrality, clearance checks
 
 const assert = require('node:assert/strict');
 const world = require('../world.js');
@@ -28,7 +28,8 @@ function universeRgb() {
 		g += flux.fg[c];
 		b += flux.fb[c];
 	}
-	return { r, g, b };
+	// Background noise is an external source; remove it to keep the closed-universe invariant
+	return { r: r - flux.noiseInR, g: g - flux.noiseInG, b: b - flux.noiseInB };
 }
 
 world.reset(2400, 1600);
@@ -103,4 +104,30 @@ assert(peakQuarks >= 12, `expected energetic quark shower during annihilations, 
 assert(spawnedPairs >= 2, `expected delayed pair nucleations within 3000 steps, got ${spawnedPairs}`);
 assert(maxRgbErr < 1e-9, `closed-universe RGB drift exceeded 1e-9: ${maxRgbErr}`);
 
-console.log(`plan=0.4.0 rgb_err=${maxRgbErr.toExponential(2)} peak_quarks=${peakQuarks} nucleations=${spawnedPairs} min_player_gap=${minPlayerGap.toFixed(1)} pair_mom_err=${maxPairMomErr.toExponential(2)} status=ok`);
+// Noise-only ecology: no annihilations and no burn — the background field alone must nucleate pairs
+world.reset(2400, 1600);
+flux.reset(2400, 1600);
+world.onAnnihilate = flux.onAnnihilate;
+world.onDust = flux.onExhaust;
+world.playerIdx = world.spawn(1200, 800, 0, 0, 20, 40, 10, world.SYM_PLUS, 0);
+let noisePairs = 0;
+flux.onPairSpawn = () => { noisePairs++; };
+const noiseInitRgb = universeRgb();
+let noiseRgbErr = 0;
+for (let s = 0; s < 3600; s++) {
+	world.step(DT);
+	flux.step(world, DT);
+	if ((s & 63) === 63 || s === 3599) {
+		const cur = universeRgb();
+		noiseRgbErr = Math.max(
+			noiseRgbErr,
+			Math.abs(cur.r - noiseInitRgb.r),
+			Math.abs(cur.g - noiseInitRgb.g),
+			Math.abs(cur.b - noiseInitRgb.b)
+		);
+	}
+}
+assert(noisePairs >= 3, `background noise must nucleate pairs without annihilations, got ${noisePairs}`);
+assert(noiseRgbErr < 1e-9, `noise-driven RGB drift exceeded 1e-9: ${noiseRgbErr}`);
+
+console.log(`plan=0.5.0 rgb_err=${maxRgbErr.toExponential(2)} peak_quarks=${peakQuarks} nucleations=${spawnedPairs} noise_pairs=${noisePairs} noise_rgb_err=${noiseRgbErr.toExponential(2)} min_player_gap=${minPlayerGap.toFixed(1)} pair_mom_err=${maxPairMomErr.toExponential(2)} status=ok`);

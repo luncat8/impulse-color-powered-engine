@@ -85,6 +85,7 @@ function boot() {
 	controls.onRestart = restartArena;
 	seedArena();
 	hud.init($, world, engine, restartArena);
+	settings.init($, flux, engine);
 	requestAnimationFrame(frameTick);
 }
 

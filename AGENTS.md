@@ -60,12 +60,13 @@ getObj().data().action()
 - keep this map updated when ownership changes:
 	main.js — owns boot, loop, and wiring only.
 	world.js — owns circle SoA pool, arena walls, symbols, continuous collisions.
-	engine.js — owns R generator, G charge, B% propellant speed cap, impulse launch.
-	controls.js — owns cursor aim, hold/dblclick mouse state, wheel, -=[]\R keys.
+	engine.js — owns R generator (genEff), G charge, B% propellant speed cap (uMax), impulse launch.
+	controls.js — owns cursor aim, hold/dblclick mouse state, wheel speed and zoom, -=[]\R keys.
 	predict.js — owns wall-bounced trajectories and swept circle intersections.
-	flux.js — owns annihilation quarks, vacuum flux grid, delayed pair nucleation.
-	render.js — owns canvas 2D camera, circles, telegraphs, trajectories, flux visuals.
+	flux.js — owns annihilation quarks, exhaust vapor, vacuum flux grid, background noise, pair nucleation.
+	render.js — owns canvas 2D camera zoom/follow, circles, telegraphs, trajectories, flux visuals.
 	hud.js — owns #ui_panel burn-speed and propellant RGB mix DOM controls.
+	settings.js — owns #ui_settings parameter sliders and clipboard export.
 - new code goes to its owner, never appended "because the file is already there". no owner exists -> new file + header + map entry.
 - Keep files under ~600 lines where practical. Go beyond that only with a reason
 - moves are pure moves: contiguous ranges, snap to enclosing declarations, no behavior change.
@@ -135,7 +136,7 @@ getObj().data().action()
 
 ## current workstream
 
-Core roadmap complete (`0.1.0`, `0.2.0`, `gui.1.0`, `0.3.0`, `0.4.0` in `archive/`).
+Core roadmap complete (`0.1.0`, `0.2.0`, `gui.1.0`, `0.3.0`, `0.4.0`, `0.5.0` in `archive/`).
 Note: `index.html` binds `window[id]`; use `ui_*` ids for HUD elements and run `node experiments/boot_smoke.js` whenever `index.html` or globals change.
 
 ## housekeeping

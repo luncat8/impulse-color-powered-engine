@@ -30,6 +30,19 @@ html, body {
 	border: 1px solid rgba(110, 145, 200, 0.24);
 	border-radius: 6px;
 }
+#ui_settings {
+	position: fixed;
+	top: 10px;
+	right: 10px;
+	width: 208px;
+	padding: 8px 10px;
+	background: rgba(10, 14, 24, 0.8);
+	border: 1px solid rgba(110, 145, 200, 0.24);
+	border-radius: 6px;
+}
+#ui_settings .lbl {
+	width: 46px;
+}
 .sec {
 	margin-top: 7px;
 	padding-top: 6px;
@@ -145,6 +158,19 @@ button:hover {
 			<span class="muted">Hold/-= m · Whl/[] u · 2x/\</span>
 			<button id="ui_restart" type="button">Restart [R]</button>
 		</div>
+		<div class="row"><span class="muted">Shift+Whl / pinch · zoom</span></div>
+	</div>
+</div>
+<div id="ui_settings">
+	<div class="row">
+		<span>SETTINGS</span>
+		<button id="ui_copy" type="button" title="Copy parameters to clipboard">⧉</button>
+	</div>
+	<div class="sec">
+		<div class="row"><span class="lbl">Noise</span><input id="ui_set_noise" type="range" min="0" max="60" step="1" value="8"><span id="ui_set_noise_val" class="val">0.008</span></div>
+		<div class="row"><span class="lbl">Thresh</span><input id="ui_set_nuc" type="range" min="4" max="40" step="1" value="10"><span id="ui_set_nuc_val" class="val">10</span></div>
+		<div class="row"><span class="lbl">Gen</span><input id="ui_set_gen" type="range" min="10" max="100" step="1" value="50"><span id="ui_set_gen_val" class="val">50%</span></div>
+		<div class="row"><span class="lbl">Speed</span><input id="ui_set_umax" type="range" min="420" max="4200" step="60" value="3360"><span id="ui_set_umax_val" class="val">3360</span></div>
 	</div>
 </div>
 <script src="world.js"></script>
@@ -154,6 +180,7 @@ button:hover {
 <script src="predict.js"></script>
 <script src="render.js"></script>
 <script src="hud.js"></script>
+<script src="settings.js"></script>
 <script src="main.js"></script>
 </body>
 </html>

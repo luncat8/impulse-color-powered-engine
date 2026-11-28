@@ -79,7 +79,7 @@ assert(domMap.get('ui_burn_val').textContent === '0.0/s');
 domMap.get('ui_pre_mag').emit('click');
 hud.sync(world, engine);
 assert(engine.mixR === 0 && engine.mixG === 0 && engine.mixB === 1);
-assert(Math.abs(engine.plan.uMag - engine.U_MAX) < 1e-9);
+assert(Math.abs(engine.plan.uMag - engine.uMax) < 1e-9);
 assert(domMap.get('ui_prop_swatch').style.backgroundColor === '#0000ff');
 
 domMap.get('ui_pre_dump').emit('click');

@@ -1,5 +1,5 @@
-// owns: cursor world aim, LMB hold/freeze/double-click state machine, wheel speed, and -=[]\ keys
-// edit for: mouse gesture thresholds, wheel/key step rates, input bindings
+// owns: cursor world aim, LMB hold/freeze/double-click state machine, wheel speed, wheel/pinch zoom, and -=[]\ keys
+// edit for: mouse gesture thresholds, zoom factors, wheel/key step rates, input bindings
 
 const HOLD_DELAY_MS = 180;
 const DBLCLICK_MS = 320;
@@ -9,6 +9,8 @@ const MASS_KEY_STEP = 1.2;
 const SPEED_WHEEL_STEP = 16;
 const SPEED_KEY_STEP = 16;
 const SPEED_KEY_RATE = 150;
+const SPEED_REF_U = 420;
+const ZOOM_STEP = 1.15;
 
 const controls = {
 	clockMs: 0,
@@ -35,6 +37,9 @@ const controls = {
 	onMouseUp,
 	onContextMenu,
 	onWheel,
+	onGestureStart,
+	onGestureChange,
+	onGestureEnd,
 	onKeyDown,
 	onKeyUp,
 	step: stepControls
@@ -57,6 +62,9 @@ function initControls(canvas, w, eng, ren) {
 	window.addEventListener('mouseup', onMouseUp);
 	canvas.addEventListener('contextmenu', onContextMenu);
 	canvas.addEventListener('wheel', onWheel, { passive: false });
+	window.addEventListener('gesturestart', onGestureStart);
+	window.addEventListener('gesturechange', onGestureChange);
+	window.addEventListener('gestureend', onGestureEnd);
 	window.addEventListener('keydown', onKeyDown);
 	window.addEventListener('keyup', onKeyUp);
 	window.addEventListener('blur', resetControls);
@@ -114,11 +122,43 @@ function cancelAimMass() {
 	}
 }
 
+function speedScale(eng) {
+	return eng.uMax / SPEED_REF_U;
+}
+
 function onWheel(e) {
 	e.preventDefault();
-	if (!controls.engineRef || e.deltaY === 0) return;
-	const dir = e.deltaY < 0 ? 1 : -1;
-	controls.engineRef.clampReqSpeed(controls.engineRef.reqSpeed + dir * SPEED_WHEEL_STEP);
+	// Trackpad horizontal scroll carries the gesture when shift converts deltaY to deltaX
+	const dy = e.deltaY !== 0 ? e.deltaY : e.deltaX;
+	if (dy === 0) return;
+	if (e.shiftKey || e.ctrlKey) {
+		const ren = controls.renderRef;
+		if (ren) ren.zoomAt(dy < 0 ? ZOOM_STEP : 1 / ZOOM_STEP, controls.screenX, controls.screenY);
+		return;
+	}
+	if (!controls.engineRef) return;
+	const dir = dy < 0 ? 1 : -1;
+	controls.engineRef.clampReqSpeed(controls.engineRef.reqSpeed + dir * SPEED_WHEEL_STEP * speedScale(controls.engineRef));
+}
+
+let gestureScale = 1;
+
+function onGestureStart(e) {
+	e.preventDefault();
+	gestureScale = 1;
+}
+
+function onGestureChange(e) {
+	e.preventDefault();
+	const ren = controls.renderRef;
+	if (!ren) return;
+	const factor = e.scale / gestureScale;
+	gestureScale = e.scale;
+	ren.zoomAt(factor, controls.screenX, controls.screenY);
+}
+
+function onGestureEnd() {
+	gestureScale = 1;
 }
 
 function massStepForShip(w) {
@@ -167,7 +207,7 @@ function onKeyDown(e) {
 	if (code === 'BracketLeft' || key === '[') {
 		e.preventDefault();
 		if (!e.repeat) {
-			eng.clampReqSpeed(eng.reqSpeed - SPEED_KEY_STEP);
+			eng.clampReqSpeed(eng.reqSpeed - SPEED_KEY_STEP * speedScale(eng));
 			controls.keySpeedDir = -1;
 			controls.keySpeedDownMs = controls.clockMs;
 		}
@@ -176,7 +216,7 @@ function onKeyDown(e) {
 	if (code === 'BracketRight' || key === ']') {
 		e.preventDefault();
 		if (!e.repeat) {
-			eng.clampReqSpeed(eng.reqSpeed + SPEED_KEY_STEP);
+			eng.clampReqSpeed(eng.reqSpeed + SPEED_KEY_STEP * speedScale(eng));
 			controls.keySpeedDir = 1;
 			controls.keySpeedDownMs = controls.clockMs;
 		}
@@ -251,7 +291,7 @@ function stepControls(dt) {
 		eng.clampReqMass(w, eng.reqMass + controls.keyMassDir * massRateForShip(w) * dt);
 	}
 	if (controls.keySpeedDir !== 0 && controls.clockMs - controls.keySpeedDownMs >= KEY_REPEAT_DELAY_MS) {
-		eng.clampReqSpeed(eng.reqSpeed + controls.keySpeedDir * SPEED_KEY_RATE * dt);
+		eng.clampReqSpeed(eng.reqSpeed + controls.keySpeedDir * SPEED_KEY_RATE * speedScale(eng) * dt);
 	}
 }
 

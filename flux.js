@@ -1,5 +1,5 @@
-// owns: annihilation color quarks, 2D vacuum flux grid, self-condensation, and chromatic pair nucleation
-// edit for: quark cooling/speed, nebula condensation rates, clearance rules, pair production split
+// owns: annihilation color quarks, generator exhaust vapor, 2D vacuum flux grid, background noise seeding, self-condensation, and chromatic pair nucleation
+// edit for: quark cooling/speed, noise and condensation rates, clearance rules, pair production split
 
 const MAX_QUARKS = 384;
 const GRID_W = 16;
@@ -12,12 +12,14 @@ const QUARK_SPEED_MIN = 220;
 const QUARK_SPEED_SPAN = 140;
 const QUARK_COOL_RATE = 0.55;
 const QUARK_DRAG = 0.5;
+const VAPOR_SPEED = 30;
+const VAPOR_HEAT = 0.35;
 
 const DIFFUSE_RATE = 0.025;
 const CONDENSE_RATE = 0.38;
 const CLEAR_PUSH_RATE = 0.55;
-const NUCLEATE_MASS = 22.0;
 const NUCLEATE_DELAY = 1.8;
+const NOISE_SEED_MULT = 60;
 const SAFE_CLEARANCE = 150;
 const NPC_CLEARANCE = 55;
 const PAIR_DRIFT_SPEED = 24;
@@ -38,6 +40,9 @@ const qb = new Float64Array(MAX_QUARKS);
 const qheat = new Float64Array(MAX_QUARKS);
 const qalive = new Uint8Array(MAX_QUARKS);
 
+const nseR = new Float64Array(GRID_CELLS);
+const nseG = new Float64Array(GRID_CELLS);
+const nseB = new Float64Array(GRID_CELLS);
 const fr = new Float64Array(GRID_CELLS);
 const fg = new Float64Array(GRID_CELLS);
 const fb = new Float64Array(GRID_CELLS);
@@ -55,9 +60,13 @@ const flux = {
 	GRID_W,
 	GRID_H,
 	GRID_CELLS,
-	NUCLEATE_MASS,
+	NUCLEATE_MASS: 10,
 	NUCLEATE_DELAY,
 	SAFE_CLEARANCE,
+	noiseRate: 0.008,
+	noiseInR: 0,
+	noiseInG: 0,
+	noiseInB: 0,
 	arenaW: 2400,
 	arenaH: 1600,
 	resR: 0,
@@ -69,7 +78,7 @@ const flux = {
 	onPairSpawn: null,
 	reset: resetFlux,
 	onAnnihilate: handleAnnihilate,
-	onExhaust: depositAtWorld,
+	onExhaust: handleExhaust,
 	step: stepFlux
 };
 
@@ -80,6 +89,9 @@ function resetFlux(arenaW = 2400, arenaH = 1600) {
 	flux.resG = 0;
 	flux.resB = 0;
 	flux.nucleations = 0;
+	flux.noiseInR = 0;
+	flux.noiseInG = 0;
+	flux.noiseInB = 0;
 	qalive.fill(0);
 	qr.fill(0);
 	qg.fill(0);
@@ -90,6 +102,46 @@ function resetFlux(arenaW = 2400, arenaH = 1600) {
 	fb.fill(0);
 	nucTimer.fill(0);
 	nucPair.fill(0);
+	seedNoise();
+}
+
+function noiseHash(gx, gy, k) {
+	let h = Math.imul(gx + 1, 0x2545f491) ^ Math.imul(gy + 1, 0x9e3779b9) ^ Math.imul(k + 1, 0x85ebca6b);
+	h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+	return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+// Static per-cell deposit rates: hash picks where nebulae form, a second mix picks each quark's tint
+function seedNoise() {
+	for (let c = 0; c < GRID_CELLS; c++) {
+		const gx = c % GRID_W;
+		const gy = (c / GRID_W) | 0;
+		const isSeed = noiseHash(gx, gy, 4) > 0.95;
+		const amp = (0.15 + 0.85 * noiseHash(gx, gy, 0)) * (isSeed ? NOISE_SEED_MULT : 1);
+		const wr = noiseHash(gx, gy, 1) + 0.05;
+		const wg = noiseHash(gx, gy, 2) + 0.05;
+		const wb = noiseHash(gx, gy, 3) + 0.05;
+		const wSum = wr + wg + wb;
+		nseR[c] = amp * wr / wSum;
+		nseG[c] = amp * wg / wSum;
+		nseB[c] = amp * wb / wSum;
+	}
+}
+
+function stepBackgroundNoise(dt) {
+	const amt = flux.noiseRate * dt;
+	if (amt <= 0) return;
+	for (let c = 0; c < GRID_CELLS; c++) {
+		const dr = nseR[c] * amt;
+		const dg = nseG[c] * amt;
+		const db = nseB[c] * amt;
+		fr[c] += dr;
+		fg[c] += dg;
+		fb[c] += db;
+		flux.noiseInR += dr;
+		flux.noiseInG += dg;
+		flux.noiseInB += db;
+	}
 }
 
 function cellIndexAt(x, y) {
@@ -117,6 +169,18 @@ function findFreeQuark() {
 	return -1;
 }
 
+function placeQuark(i, x, y, vx, vy, cr, cg, cb, heat) {
+	qx[i] = x < 1 ? 1 : x > flux.arenaW - 1 ? flux.arenaW - 1 : x;
+	qy[i] = y < 1 ? 1 : y > flux.arenaH - 1 ? flux.arenaH - 1 : y;
+	qvx[i] = vx;
+	qvy[i] = vy;
+	qr[i] = cr;
+	qg[i] = cg;
+	qb[i] = cb;
+	qheat[i] = heat;
+	qalive[i] = 1;
+}
+
 function spawnQuark(x, y, nx, ny, vAvgX, vAvgY, cr, cg, cb) {
 	const i = findFreeQuark();
 	if (i < 0) {
@@ -128,16 +192,21 @@ function spawnQuark(x, y, nx, ny, vAvgX, vAvgY, cr, cg, cb) {
 	const spread = (((jetSeq * 0.6180339887) % 1) - 0.5) * 1.15;
 	const baseAng = Math.atan2(nx * side, -ny * side) + spread;
 	const spd = QUARK_SPEED_MIN + ((jetSeq * 0.3819660113) % 1) * QUARK_SPEED_SPAN;
+	placeQuark(i, x, y, vAvgX + Math.cos(baseAng) * spd, vAvgY + Math.sin(baseAng) * spd, cr, cg, cb, 1.0);
+}
 
-	qx[i] = x < 1 ? 1 : x > flux.arenaW - 1 ? flux.arenaW - 1 : x;
-	qy[i] = y < 1 ? 1 : y > flux.arenaH - 1 ? flux.arenaH - 1 : y;
-	qvx[i] = vAvgX + Math.cos(baseAng) * spd;
-	qvy[i] = vAvgY + Math.sin(baseAng) * spd;
-	qr[i] = cr;
-	qg[i] = cg;
-	qb[i] = cb;
-	qheat[i] = 1.0;
-	qalive[i] = 1;
+// Burnt ship matter vents as slow cool vapor quarks instead of dropping straight into the grid
+function handleExhaust(x, y, dr, dg, db) {
+	if (dr <= 0 && dg <= 0 && db <= 0) return;
+	const i = findFreeQuark();
+	if (i < 0) {
+		depositAtWorld(x, y, dr, dg, db);
+		return;
+	}
+	jetSeq = (jetSeq + 1) | 0;
+	const ang = ((jetSeq * 0.6180339887) % 1) * Math.PI * 2;
+	const spd = VAPOR_SPEED * (0.5 + ((jetSeq * 0.3819660113) % 1));
+	placeQuark(i, x, y, Math.cos(ang) * spd, Math.sin(ang) * spd, dr, dg, db, VAPOR_HEAT);
 }
 
 function emitChannelQuarks(chan, cx, cy, nx, ny, vAvgX, vAvgY) {
@@ -249,7 +318,7 @@ function exchangeEdge(a, b, dt) {
 		lo = cellClear[a] ? b : a;
 		hi = cellClear[a] ? a : b;
 		rate = CLEAR_PUSH_RATE * dt;
-	} else if (cellClear[a] && ma + mb > 1.2 && Math.max(ma, mb) < NUCLEATE_MASS * 1.35) {
+	} else if (cellClear[a] && ma + mb > 1.2 && Math.max(ma, mb) < flux.NUCLEATE_MASS * 1.35) {
 		lo = ma <= mb ? a : b;
 		hi = lo === a ? b : a;
 		const mHi = lo === a ? mb : ma;
@@ -357,7 +426,7 @@ function stepNucleation(w, dt) {
 
 	for (let c = 0; c < GRID_CELLS; c++) {
 		const m = fr[c] + fg[c] + fb[c];
-		if (m < NUCLEATE_MASS || !cellClear[c] || freeSlots < 2) {
+		if (m < flux.NUCLEATE_MASS || !cellClear[c] || freeSlots < 2) {
 			if (nucTimer[c] > 0) nucTimer[c] = Math.max(0, nucTimer[c] - dt * 1.5);
 			continue;
 		}
@@ -378,6 +447,7 @@ function stepNucleation(w, dt) {
 function stepFlux(w, dt) {
 	flux.arenaW = w.arenaW;
 	flux.arenaH = w.arenaH;
+	stepBackgroundNoise(dt);
 	stepQuarks(dt);
 	updateCellClearance(w);
 	stepFluxTransport(dt);

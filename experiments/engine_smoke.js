@@ -73,7 +73,7 @@ world.playerIdx = world.spawn(1200, 800, 0, 0, 40, 40, 40, world.SYM_PLUS, 0);
 engine.reset(world);
 engine.charge = engine.maxCharge;
 engine.reqMass = 10;
-engine.reqSpeed = engine.U_MAX;
+engine.reqSpeed = engine.uMax;
 
 engine.mixR = 1; engine.mixG = 1; engine.mixB = 0;
 engine.updatePlan(world);
@@ -82,11 +82,11 @@ assert(engine.launch(world) === -1, 'zero-B propellant must not launch');
 
 engine.mixR = 0.5; engine.mixG = 0.8; engine.mixB = 0.1;
 engine.updatePlan(world);
-assert(Math.abs(engine.plan.uMag - engine.U_MAX * (0.1 / 1.4)) < 1e-9);
+assert(Math.abs(engine.plan.uMag - engine.uMax * (0.1 / 1.4)) < 1e-9);
 
 engine.mixR = 0; engine.mixG = 0; engine.mixB = 1;
 engine.updatePlan(world);
-assert(Math.abs(engine.plan.uMag - engine.U_MAX) < 1e-9);
+assert(Math.abs(engine.plan.uMag - engine.uMax) < 1e-9);
 
 // 4. Generator saturation: conserves RGB into onExhaust and stops burning at maxCharge
 world.reset(2400, 1600);

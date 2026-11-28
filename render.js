@@ -43,7 +43,10 @@ const INK_LIGHT = '#f3f7ff';
 const GRID_STEP = 200;
 const VIEW_SPAN_W = 1600;
 const VIEW_SPAN_H = 1050;
-const BAR_SCALE = 0.45;
+const ZOOM_MIN = 0.2;
+const ZOOM_MAX = 5;
+// Sqrt bar mapping keeps requested/cap speeds readable across the whole uMax range
+const BAR_REF_PX = 189;
 const HALF_PI = Math.PI * 0.5;
 const TAU = Math.PI * 2;
 
@@ -96,11 +99,14 @@ const render = {
 	camX: 1200,
 	camY: 800,
 	zoom: 1,
+	fitZoom: 1,
+	zoomScale: 1,
 	camReady: false,
 	init: initRender,
 	resize: resizeRender,
 	screenToWorldX(sx) { return render.camX + (sx - render.viewW * 0.5) / render.zoom; },
 	screenToWorldY(sy) { return render.camY + (sy - render.viewH * 0.5) / render.zoom; },
+	zoomAt,
 	draw: drawFrame
 };
 
@@ -121,7 +127,23 @@ function resizeRender() {
 	render.viewH = h;
 	render.canvas.width = (w * dpr) | 0;
 	render.canvas.height = (h * dpr) | 0;
-	render.zoom = Math.min(w / VIEW_SPAN_W, h / VIEW_SPAN_H);
+	render.fitZoom = Math.min(w / VIEW_SPAN_W, h / VIEW_SPAN_H);
+	render.zoom = render.fitZoom * render.zoomScale;
+}
+
+// Scale about the cursor so the pointed world position stays under the cursor
+function zoomAt(factor, sx, sy) {
+	const z1 = render.zoom * factor;
+	const zMin = render.fitZoom * ZOOM_MIN;
+	const zMax = render.fitZoom * ZOOM_MAX;
+	const zClamped = z1 < zMin ? zMin : z1 > zMax ? zMax : z1;
+	if (zClamped === render.zoom) return;
+	const wx = render.screenToWorldX(sx);
+	const wy = render.screenToWorldY(sy);
+	render.zoom = zClamped;
+	render.zoomScale = zClamped / render.fitZoom;
+	render.camX = wx - (sx - render.viewW * 0.5) / zClamped;
+	render.camY = wy - (sy - render.viewH * 0.5) / zClamped;
 }
 
 function syncColorCache(i, r, g, b) {
@@ -244,8 +266,9 @@ function drawImpulseBar(ctx, x, y, rad, eng, pl) {
 	const startR = rad + 8;
 	const bx = x + dx * startR;
 	const by = y + dy * startR;
-	const reqLen = eng.reqSpeed * BAR_SCALE;
-	const effLen = pl.uEff * BAR_SCALE;
+	const k = BAR_REF_PX / Math.sqrt(eng.uMax);
+	const reqLen = k * Math.sqrt(eng.reqSpeed);
+	const effLen = k * Math.sqrt(pl.uEff);
 
 	ctx.lineCap = 'round';
 	ctx.strokeStyle = BAR_TRACK;
@@ -267,10 +290,10 @@ function drawImpulseBar(ctx, x, y, rad, eng, pl) {
 	}
 
 	if (pl.uMag < eng.reqSpeed - 0.5) {
-		drawBarTick(ctx, bx, by, dx, dy, pl.uMag * BAR_SCALE, TICK_MAG);
+		drawBarTick(ctx, bx, by, dx, dy, k * Math.sqrt(pl.uMag), TICK_MAG);
 	}
 	if (pl.uEnergy < eng.reqSpeed - 0.5) {
-		drawBarTick(ctx, bx, by, dx, dy, pl.uEnergy * BAR_SCALE, TICK_ENG);
+		drawBarTick(ctx, bx, by, dx, dy, k * Math.sqrt(pl.uEnergy), TICK_ENG);
 	}
 }
 

@@ -1,9 +1,11 @@
-// owns: player R generator, G charge storage, B% propellant speed cap, launch plan, and impulse execution
+// owns: player R generator (genEff), G charge storage, B% propellant speed cap (uMax), launch plan, and impulse execution
 // edit for: RGB thermodynamics, propellant mix clamping, energy/speed equations, recoil launch
 
 const CHARGE_PER_G = 30000;
 const FUEL_YIELD = 160000;
 const U_MAX = 420;
+const U_MAX_DEFAULT = U_MAX * 8;
+const REQ_SPEED_DEFAULT = 180;
 const MIN_SPEED = 20;
 const MIN_PROP_MASS = 0.5;
 const MIN_SHIP_MASS = 2.0;
@@ -45,6 +47,8 @@ const engine = {
 	BURN_MAX,
 	charge: 0,
 	maxCharge: 0,
+	genEff: 0.5,
+	uMax: U_MAX_DEFAULT,
 	burnRate: 1.2,
 	mixR: 1,
 	mixG: 1,
@@ -77,7 +81,7 @@ function resetEngine(w) {
 	engine.mixG = 1;
 	engine.mixB = 1;
 	engine.reqMass = 8.0;
-	engine.reqSpeed = 180;
+	engine.reqSpeed = REQ_SPEED_DEFAULT * (engine.uMax / U_MAX);
 	engine.aimDx = 1;
 	engine.aimDy = 0;
 	updatePlan(w);
@@ -96,7 +100,7 @@ function clampReqMass(w, m) {
 }
 
 function clampReqSpeed(u) {
-	engine.reqSpeed = clampVal(u, MIN_SPEED, U_MAX);
+	engine.reqSpeed = clampVal(u, MIN_SPEED, engine.uMax);
 	return engine.reqSpeed;
 }
 
@@ -123,9 +127,10 @@ function stepGenerator(w, dt) {
 	const R = w.r[p];
 	const G = w.g[p];
 	const B = w.b[p];
-	const denom = FUEL_YIELD * R + engine.maxCharge;
+	const yld = FUEL_YIELD * engine.genEff;
+	const denom = yld * R + engine.maxCharge;
 	if (denom <= 1e-9) return;
-	// Exact fCap solves charge + yield*f*R <= CHARGE_PER_G*(1-f)*G so generator halts cleanly at 100%
+	// Exact fCap solves charge + yld*f*R <= CHARGE_PER_G*(1-f)*G so generator halts cleanly at 100%
 	const fCap = room / denom;
 	const dm = Math.min(engine.burnRate * dt, M - MIN_SHIP_MASS, fCap * M);
 	if (dm <= 0) return;
@@ -139,7 +144,7 @@ function stepGenerator(w, dt) {
 	w.b[p] = Math.max(0, B - eb);
 	w.syncCircle(p);
 	engine.maxCharge = CHARGE_PER_G * w.g[p];
-	engine.charge = Math.min(engine.maxCharge, engine.charge + FUEL_YIELD * er);
+	engine.charge = Math.min(engine.maxCharge, engine.charge + yld * er);
 	engine.onExhaust(w.x[p], w.y[p], er, eg, eb);
 }
 
@@ -212,7 +217,7 @@ function updatePlan(w) {
 	}
 
 	const bFrac = bp / mp;
-	const uMag = U_MAX * bFrac;
+	const uMag = engine.uMax * bFrac;
 	const mu = (mp * mRem) / M;
 	const uEnergy = mu > 0 ? Math.sqrt((2 * engine.charge) / mu) : 0;
 	const uEff = Math.min(engine.reqSpeed, uMag, uEnergy);

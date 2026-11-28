@@ -135,7 +135,7 @@ getObj().data().action()
 
 ## current workstream
 
-Plans ready: `0.1.0` (world/collisions) -> `0.2.0` (RGB engine/controls) -> `gui.1.0` (HUD) -> `0.3.0` (trajectories/intersections) -> `0.4.0` (quarks/flux/pair nucleation).
+Active next: `0.2.0-plan.md` (RGB engine, generator, controls) -> `gui.1.0-plan.md` (HUD) -> `0.3.0-plan.md` (trajectories/intersections) -> `0.4.0-plan.md` (quarks/flux/pair nucleation). Done: `archive/0.1.0-plan.md`.
 Note: `index.html` binds `window.canv`; use `ui_*` ids for HUD elements and never name globals `canv`.
 
 ## housekeeping

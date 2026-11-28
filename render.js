@@ -1,0 +1,202 @@
+// owns: canvas 2D context, viewport scaling, camera framing, normalized RGB fill cache, symbol glyphs
+// edit for: visual styling, camera zoom/follow, circle and symbol rendering
+
+const HEX = new Array(256);
+for (let i = 0; i < 256; i++) HEX[i] = (i < 16 ? '0' : '') + i.toString(16);
+
+const RENDER_SLOTS = 256;
+const packedRgb = new Int32Array(RENDER_SLOTS).fill(-1);
+const fillCss = new Array(RENDER_SLOTS).fill('#000000');
+const glyphDark = new Uint8Array(RENDER_SLOTS);
+
+const BG_COLOR = '#080a10';
+const GRID_COLOR = '#101522';
+const WALL_GLOW = '#1e2c48';
+const WALL_STROKE = '#4c6b9e';
+const RIM_DARK = 'rgba(6, 8, 14, 0.55)';
+const PLAYER_RING = 'rgba(240, 246, 255, 0.78)';
+const INK_DARK = '#090c14';
+const INK_LIGHT = '#f3f7ff';
+const GRID_STEP = 200;
+const VIEW_SPAN_W = 1600;
+const VIEW_SPAN_H = 1050;
+
+function drawPlus(ctx, x, y, r) {
+	const s = r * 0.38;
+	ctx.beginPath();
+	ctx.moveTo(x - s, y);
+	ctx.lineTo(x + s, y);
+	ctx.moveTo(x, y - s);
+	ctx.lineTo(x, y + s);
+	ctx.stroke();
+}
+
+function drawMinus(ctx, x, y, r) {
+	const s = r * 0.38;
+	ctx.beginPath();
+	ctx.moveTo(x - s, y);
+	ctx.lineTo(x + s, y);
+	ctx.stroke();
+}
+
+function drawUp(ctx, x, y, r) {
+	const s = r * 0.42;
+	ctx.beginPath();
+	ctx.moveTo(x, y - s * 0.95);
+	ctx.lineTo(x + s * 0.9, y + s * 0.65);
+	ctx.lineTo(x - s * 0.9, y + s * 0.65);
+	ctx.closePath();
+	ctx.stroke();
+}
+
+function drawDown(ctx, x, y, r) {
+	const s = r * 0.42;
+	ctx.beginPath();
+	ctx.moveTo(x, y + s * 0.95);
+	ctx.lineTo(x + s * 0.9, y - s * 0.65);
+	ctx.lineTo(x - s * 0.9, y - s * 0.65);
+	ctx.closePath();
+	ctx.stroke();
+}
+
+const GLYPHS = [null, drawPlus, drawMinus, drawUp, drawDown];
+
+const render = {
+	canvas: null,
+	ctx: null,
+	viewW: 1,
+	viewH: 1,
+	dpr: 1,
+	camX: 1200,
+	camY: 800,
+	zoom: 1,
+	camReady: false,
+	init: initRender,
+	resize: resizeRender,
+	screenToWorldX(sx) { return render.camX + (sx - render.viewW * 0.5) / render.zoom; },
+	screenToWorldY(sy) { return render.camY + (sy - render.viewH * 0.5) / render.zoom; },
+	draw: drawFrame
+};
+
+function initRender(canvas) {
+	render.canvas = canvas;
+	render.ctx = canvas.getContext('2d', { alpha: false });
+	resizeRender();
+	window.addEventListener('resize', resizeRender);
+}
+
+function resizeRender() {
+	if (!render.canvas) return;
+	const dpr = window.devicePixelRatio || 1;
+	const w = window.innerWidth || 800;
+	const h = window.innerHeight || 600;
+	render.dpr = dpr;
+	render.viewW = w;
+	render.viewH = h;
+	render.canvas.width = (w * dpr) | 0;
+	render.canvas.height = (h * dpr) | 0;
+	render.zoom = Math.min(w / VIEW_SPAN_W, h / VIEW_SPAN_H);
+}
+
+function syncColorCache(i, r, g, b) {
+	const cMax = Math.max(r, g, b, 1e-9);
+	const dr = (255 * r / cMax) | 0;
+	const dg = (255 * g / cMax) | 0;
+	const db = (255 * b / cMax) | 0;
+	const packed = (dr << 16) | (dg << 8) | db;
+	if (packed === packedRgb[i]) return;
+	packedRgb[i] = packed;
+	fillCss[i] = '#' + HEX[dr] + HEX[dg] + HEX[db];
+	glyphDark[i] = (dr * 299 + dg * 587 + db * 114) > 155000 ? 1 : 0;
+}
+
+function updateCamera(w) {
+	const p = w.playerIdx;
+	const tx = w.alive[p] ? w.x[p] : w.arenaW * 0.5;
+	const ty = w.alive[p] ? w.y[p] : w.arenaH * 0.5;
+	if (!render.camReady) {
+		render.camX = tx;
+		render.camY = ty;
+		render.camReady = true;
+		return;
+	}
+	render.camX += (tx - render.camX) * 0.14;
+	render.camY += (ty - render.camY) * 0.14;
+}
+
+function drawArenaGrid(ctx, arenaW, arenaH) {
+	ctx.strokeStyle = GRID_COLOR;
+	ctx.lineWidth = 1;
+	ctx.beginPath();
+	for (let x = GRID_STEP; x < arenaW; x += GRID_STEP) {
+		ctx.moveTo(x, 0);
+		ctx.lineTo(x, arenaH);
+	}
+	for (let y = GRID_STEP; y < arenaH; y += GRID_STEP) {
+		ctx.moveTo(0, y);
+		ctx.lineTo(arenaW, y);
+	}
+	ctx.stroke();
+
+	ctx.strokeStyle = WALL_GLOW;
+	ctx.lineWidth = 6;
+	ctx.strokeRect(0, 0, arenaW, arenaH);
+	ctx.strokeStyle = WALL_STROKE;
+	ctx.lineWidth = 2;
+	ctx.strokeRect(0, 0, arenaW, arenaH);
+}
+
+function drawCircle(ctx, w, i) {
+	const x = w.x[i];
+	const y = w.y[i];
+	const rad = w.rad[i];
+	syncColorCache(i, w.r[i], w.g[i], w.b[i]);
+
+	ctx.fillStyle = fillCss[i];
+	ctx.beginPath();
+	ctx.arc(x, y, rad, 0, Math.PI * 2);
+	ctx.fill();
+
+	ctx.strokeStyle = RIM_DARK;
+	ctx.lineWidth = 1.5;
+	ctx.stroke();
+
+	if (i === w.playerIdx) {
+		ctx.strokeStyle = PLAYER_RING;
+		ctx.lineWidth = 2;
+		ctx.beginPath();
+		ctx.arc(x, y, rad + 4.5, 0, Math.PI * 2);
+		ctx.stroke();
+	}
+
+	const glyph = GLYPHS[w.sym[i]];
+	if (!glyph || rad < 3.5) return;
+	ctx.strokeStyle = glyphDark[i] ? INK_DARK : INK_LIGHT;
+	ctx.lineWidth = Math.max(1.6, rad * 0.12);
+	ctx.lineCap = 'round';
+	ctx.lineJoin = 'round';
+	glyph(ctx, x, y, rad);
+}
+
+function drawFrame(w) {
+	const ctx = render.ctx;
+	if (!ctx) return;
+	updateCamera(w);
+
+	const dpr = render.dpr;
+	ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+	ctx.fillStyle = BG_COLOR;
+	ctx.fillRect(0, 0, render.viewW, render.viewH);
+
+	const z = render.zoom * dpr;
+	const ox = (render.viewW * 0.5 - render.camX * render.zoom) * dpr;
+	const oy = (render.viewH * 0.5 - render.camY * render.zoom) * dpr;
+	ctx.setTransform(z, 0, 0, z, ox, oy);
+
+	drawArenaGrid(ctx, w.arenaW, w.arenaH);
+	for (let i = 0; i < w.MAX_CIRCLES; i++) {
+		if (w.alive[i]) drawCircle(ctx, w, i);
+	}
+}
+
+if (typeof module !== 'undefined') module.exports = render;

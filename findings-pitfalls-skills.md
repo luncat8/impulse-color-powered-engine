@@ -14,3 +14,6 @@
 - **Phase-exact wall reflection (`2 * boundary - pos`)**: Using exact reflection in `world.step` matches continuous analytical wall raycasting to `~5e-12 px` across multi-wall bounces without sub-stepping.
 - **Post-launch encounter mass `mCur - mp`**: Classify `launchPath` intercepts against `mCur - mp` (not pre-launch `mCur`) so over-throwing propellant dynamically flips `HIT_ABSORB` to `HIT_DANGER` when the ship would arrive smaller than its target.
 - **Preallocated Canvas dash arrays**: Reuse module-level `DASH_*` constant arrays for `ctx.setLineDash(...)` instead of inline `[a, b]` literals in `render.draw`.
+- **Uphill condensation vs pure diffusion**: Pure linear diffusion flattens scattered flux below `NUCLEATE_MASS`; combine mild edge diffusion with uphill gathering toward denser neighbors (capped at `<= 0.04` per edge so 4-neighbor outflow `< 1` without `Math.max(0, ...)` mass-inventing clamps).
+- **Closed-budget `onDust` hook**: Wire `world.onDust = flux.onExhaust` so sub-`MIN_MASS` deactivation crumbs return to the flux grid, holding universe RGB drift below `1e-12`.
+- **Player vs NPC nucleation clearance**: Applying `150 px` exclusion to 35 NPC circles blocks >80% of a `2400x1600` arena; reserve `150 px` clearance for `playerIdx` (`55 px` for NPCs) and push blocked-cell flux into adjacent clear cells.

@@ -57,11 +57,11 @@ getObj().data().action()
 	// edit for: key maps, bind changes
 - relevance is decided from head -12. never read a full file just to learn what it is.
 
-- keep this map updated when ownership changes (planned owners across 0.1–0.4, gui.1):
+- keep this map updated when ownership changes:
 	main.js — owns boot, loop, and wiring only.
 	world.js — owns circle SoA pool, arena walls, symbols, continuous collisions.
 	engine.js — owns R generator, G charge, B% propellant speed cap, impulse launch.
-	controls.js — owns cursor aim, hold/dblclick mouse state, wheel, -=[]\ keys.
+	controls.js — owns cursor aim, hold/dblclick mouse state, wheel, -=[]\R keys.
 	predict.js — owns wall-bounced trajectories and swept circle intersections.
 	flux.js — owns annihilation quarks, vacuum flux grid, delayed pair nucleation.
 	render.js — owns canvas 2D camera, circles, telegraphs, trajectories, flux visuals.
@@ -135,7 +135,7 @@ getObj().data().action()
 
 ## current workstream
 
-Active next: `0.4.0-plan.md` (annihilation quarks, vacuum flux grid, delayed pair nucleation). Done: `0.1.0`, `0.2.0`, `gui.1.0`, `0.3.0` (`archive/`).
+Core roadmap complete (`0.1.0`, `0.2.0`, `gui.1.0`, `0.3.0`, `0.4.0` in `archive/`).
 Note: `index.html` binds `window[id]`; use `ui_*` ids for HUD elements and run `node experiments/boot_smoke.js` whenever `index.html` or globals change.
 
 ## housekeeping

@@ -1,11 +1,12 @@
-// owns: canvas 2D context, viewport scaling, camera, RGB fill cache, glyphs, trajectories, and telegraph
-// edit for: visual styling, camera zoom/follow, circle/symbol/trajectory/marker rendering
+// owns: canvas 2D context, viewport scaling, camera, RGB caches, glyphs, flux, trajectories, telegraph
+// edit for: visual styling, camera zoom/follow, flux/circle/symbol/trajectory/marker rendering
 
 const HEX = new Array(256);
 for (let i = 0; i < 256; i++) HEX[i] = (i < 16 ? '0' : '') + i.toString(16);
 
-const RENDER_SLOTS = 257;
+const RENDER_SLOTS = 449;
 const PHANTOM_SLOT = 256;
+const FLUX_SLOT_BASE = 257;
 const packedRgb = new Int32Array(RENDER_SLOTS).fill(-1);
 const fillCss = new Array(RENDER_SLOTS).fill('#000000');
 const glyphDark = new Uint8Array(RENDER_SLOTS);
@@ -21,6 +22,9 @@ const BG_COLOR = '#080a10';
 const GRID_COLOR = '#101522';
 const WALL_GLOW = '#1e2c48';
 const WALL_STROKE = '#4c6b9e';
+const QUARK_R_COLOR = '#ff3b52';
+const QUARK_G_COLOR = '#38ff92';
+const QUARK_B_COLOR = '#4aa8ff';
 const PATH_CUR_COLOR = '#9cb2d6';
 const PATH_LAUNCH_COLOR = '#7ce2ff';
 const PATH_PROP_COLOR = '#cad6eb';
@@ -371,7 +375,84 @@ function drawIntersections(ctx, w, eng, pred) {
 	}
 }
 
-function drawFrame(w, eng, pred) {
+function drawFluxLayer(ctx, w, fx) {
+	if (!fx) return;
+	const cellW = w.arenaW / fx.GRID_W;
+	const cellH = w.arenaH / fx.GRID_H;
+	const outerR = Math.max(cellW, cellH) * 0.85;
+	const innerR = outerR * 0.52;
+
+	ctx.globalCompositeOperation = 'lighter';
+	ctx.lineCap = 'round';
+
+	for (let c = 0; c < fx.GRID_CELLS; c++) {
+		const r = fx.fr[c];
+		const g = fx.fg[c];
+		const b = fx.fb[c];
+		const m = r + g + b;
+		if (m < 0.12 && fx.nucTimer[c] <= 0.04) continue;
+
+		const gx = c % fx.GRID_W;
+		const gy = (c / fx.GRID_W) | 0;
+		const cx = (gx + 0.5) * cellW;
+		const cy = (gy + 0.5) * cellH;
+		const slot = FLUX_SLOT_BASE + c;
+		syncColorCache(slot, r, g, b);
+		const color = fillCss[slot];
+
+		if (m >= 0.12) {
+			let norm = m / fx.NUCLEATE_MASS;
+			if (norm > 1.3) norm = 1.3;
+			ctx.fillStyle = color;
+			ctx.globalAlpha = 0.10 * norm;
+			ctx.beginPath();
+			ctx.arc(cx, cy, outerR, 0, TAU);
+			ctx.fill();
+			ctx.globalAlpha = 0.16 * norm;
+			ctx.beginPath();
+			ctx.arc(cx, cy, innerR, 0, TAU);
+			ctx.fill();
+		}
+
+		if (fx.nucTimer[c] > 0.04) {
+			let prog = fx.nucTimer[c] / fx.NUCLEATE_DELAY;
+			if (prog > 1) prog = 1;
+			ctx.strokeStyle = color;
+			ctx.globalAlpha = 0.25 + 0.65 * prog;
+			ctx.lineWidth = 1.8;
+			ctx.beginPath();
+			ctx.arc(cx, cy, 48 - 30 * prog, 0, TAU);
+			ctx.stroke();
+			if (prog > 0.35) {
+				const symA = fx.nucPair[c] === 0 ? 1 : 3;
+				ctx.lineWidth = 1.5;
+				GLYPHS[symA](ctx, cx - 11, cy, 18);
+				GLYPHS[symA + 1](ctx, cx + 11, cy, 18);
+			}
+		}
+	}
+
+	ctx.lineWidth = 2.2;
+	for (let i = 0; i < fx.MAX_QUARKS; i++) {
+		if (!fx.qalive[i]) continue;
+		const x = fx.qx[i];
+		const y = fx.qy[i];
+		const cr = fx.qr[i];
+		const cg = fx.qg[i];
+		const cb = fx.qb[i];
+		ctx.strokeStyle = cr >= cg && cr >= cb ? QUARK_R_COLOR : cg >= cb ? QUARK_G_COLOR : QUARK_B_COLOR;
+		ctx.globalAlpha = 0.22 + 0.78 * fx.qheat[i];
+		ctx.beginPath();
+		ctx.moveTo(x - fx.qvx[i] * 0.032, y - fx.qvy[i] * 0.032);
+		ctx.lineTo(x, y);
+		ctx.stroke();
+	}
+
+	ctx.globalAlpha = 1;
+	ctx.globalCompositeOperation = 'source-over';
+}
+
+function drawFrame(w, eng, pred, fx) {
 	const ctx = render.ctx;
 	if (!ctx) return;
 	updateCamera(w);
@@ -387,6 +468,7 @@ function drawFrame(w, eng, pred) {
 	ctx.setTransform(z, 0, 0, z, ox, oy);
 
 	drawArenaGrid(ctx, w.arenaW, w.arenaH);
+	drawFluxLayer(ctx, w, fx);
 	drawTrajectories(ctx, pred);
 	for (let i = 0; i < w.MAX_CIRCLES; i++) {
 		if (w.alive[i]) drawCircle(ctx, w, i, eng);

@@ -11,7 +11,8 @@ const html = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
 
 let drawOps = 0;
 const mockCtx = {
-	fillStyle: '', strokeStyle: '', lineWidth: 1, lineCap: '', lineJoin: '', globalAlpha: 1,
+	fillStyle: '', strokeStyle: '', lineWidth: 1, lineCap: '', lineJoin: '',
+	globalAlpha: 1, globalCompositeOperation: 'source-over',
 	setTransform() {}, save() {}, restore() {}, setLineDash() {},
 	fillRect() {}, strokeRect() {}, beginPath() {}, closePath() {},
 	moveTo() {}, lineTo() { drawOps++; }, stroke() {}, fill() {},
@@ -60,8 +61,9 @@ for (const m of html.matchAll(/<script\s+src="([^"]+)"><\/script>/g)) {
 }
 
 assert(typeof rafCb === 'function', 'boot did not schedule requestAnimationFrame');
+vm.runInContext('if (typeof flux !== "undefined") { flux.onAnnihilate(300, 300, 1, 0, 0, 0, 4, 4, 4); flux.onExhaust(200, 200, 12, 8, 6); flux.nucTimer[0] = 1.2; }', sandbox);
 rafCb(16);
 rafCb(48);
-assert(drawOps > 50, `expected rendered circles and telegraph, got drawOps=${drawOps}`);
+assert(drawOps > 60, `expected rendered circles, flux, and telegraph, got drawOps=${drawOps}`);
 
 console.log(`boot_smoke=ok scripts=${scripts.length} ids=${elements.size} draw_ops=${drawOps}`);

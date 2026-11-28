@@ -20,6 +20,7 @@ function nextRand() {
 function seedArena(seed = 0x51f15e) {
 	rngState = seed | 0;
 	world.reset(2400, 1600);
+	flux.reset(world.arenaW, world.arenaH);
 	render.camReady = false;
 
 	const cx = world.arenaW * 0.5;
@@ -63,18 +64,22 @@ function frameTick(nowMs) {
 		controls.step(FIXED_DT);
 		engine.step(world, FIXED_DT);
 		world.step(FIXED_DT);
+		flux.step(world, FIXED_DT);
 		accumSec -= FIXED_DT;
 	}
 	controls.syncAim();
 	engine.updatePlan(world);
 	predict.compute(world, engine);
-	render.draw(world, engine, predict);
+	render.draw(world, engine, predict, flux);
 	hud.sync(world, engine);
 	requestAnimationFrame(frameTick);
 }
 
 function boot() {
 	const canvas = $('canv');
+	world.onAnnihilate = flux.onAnnihilate;
+	world.onDust = flux.onExhaust;
+	engine.onExhaust = flux.onExhaust;
 	render.init(canvas);
 	controls.init(canvas, world, engine, render);
 	controls.onRestart = restartArena;

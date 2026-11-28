@@ -26,6 +26,7 @@ const controls = {
 	worldRef: null,
 	engineRef: null,
 	renderRef: null,
+	onRestart: null,
 	init: initControls,
 	reset: resetControls,
 	onMouseMove,
@@ -128,10 +129,12 @@ function massRateForShip(w) {
 	const p = w.playerIdx;
 	return w.alive[p] ? Math.max(MASS_GROW_RATE, w.mass[p] * 0.28) : MASS_GROW_RATE;
 }
+
 function isEditableTarget(el) {
 	if (!el || !el.tagName) return false;
 	const tag = el.tagName;
-	return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+	if (tag === 'INPUT') return el.type !== 'range' && el.type !== 'button';
+	return tag === 'TEXTAREA' || tag === 'SELECT';
 }
 
 function onKeyDown(e) {
@@ -188,6 +191,11 @@ function onKeyDown(e) {
 	}
 	if (code === 'Escape' || key === 'Escape') {
 		cancelAimMass();
+		return;
+	}
+	if ((code === 'KeyR' || key === 'r' || key === 'R') && !e.repeat && controls.onRestart) {
+		e.preventDefault();
+		controls.onRestart();
 	}
 }
 

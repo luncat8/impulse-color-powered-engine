@@ -44,6 +44,11 @@ function seedArena(seed = 0x51f15e) {
 	}
 	engine.reset(world);
 	controls.reset();
+	hud.sync(world, engine);
+}
+
+function restartArena() {
+	seedArena((rngState + 0x9e3779b9) | 0);
 }
 
 function frameTick(nowMs) {
@@ -61,6 +66,7 @@ function frameTick(nowMs) {
 		accumSec -= FIXED_DT;
 	}
 	render.draw(world, engine);
+	hud.sync(world, engine);
 	requestAnimationFrame(frameTick);
 }
 
@@ -68,7 +74,9 @@ function boot() {
 	const canvas = $('canv');
 	render.init(canvas);
 	controls.init(canvas, world, engine, render);
+	controls.onRestart = restartArena;
 	seedArena();
+	hud.init($, world, engine, restartArena);
 	requestAnimationFrame(frameTick);
 }
 

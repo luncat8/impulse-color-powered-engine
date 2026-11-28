@@ -29,6 +29,7 @@ const controls = {
 	onRestart: null,
 	init: initControls,
 	reset: resetControls,
+	syncAim: syncAimDirection,
 	onMouseMove,
 	onMouseDown,
 	onMouseUp,

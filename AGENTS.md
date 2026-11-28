@@ -135,7 +135,7 @@ getObj().data().action()
 
 ## current workstream
 
-Active next: `0.3.0-plan.md` (analytical trajectories & swept circle intersections) -> `0.4.0-plan.md` (quarks/flux/pair nucleation). Done: `0.1.0`, `0.2.0`, `gui.1.0` (`archive/`).
+Active next: `0.4.0-plan.md` (annihilation quarks, vacuum flux grid, delayed pair nucleation). Done: `0.1.0`, `0.2.0`, `gui.1.0`, `0.3.0` (`archive/`).
 Note: `index.html` binds `window[id]`; use `ui_*` ids for HUD elements and run `node experiments/boot_smoke.js` whenever `index.html` or globals change.
 
 ## housekeeping

@@ -44,6 +44,7 @@ function seedArena(seed = 0x51f15e) {
 	}
 	engine.reset(world);
 	controls.reset();
+	predict.compute(world, engine);
 	hud.sync(world, engine);
 }
 
@@ -62,10 +63,12 @@ function frameTick(nowMs) {
 		controls.step(FIXED_DT);
 		engine.step(world, FIXED_DT);
 		world.step(FIXED_DT);
-		engine.updatePlan(world);
 		accumSec -= FIXED_DT;
 	}
-	render.draw(world, engine);
+	controls.syncAim();
+	engine.updatePlan(world);
+	predict.compute(world, engine);
+	render.draw(world, engine, predict);
 	hud.sync(world, engine);
 	requestAnimationFrame(frameTick);
 }

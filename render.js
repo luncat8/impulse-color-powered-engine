@@ -1,5 +1,5 @@
-// owns: canvas 2D context, viewport scaling, camera framing, normalized RGB fill cache, glyphs, impulse telegraph
-// edit for: visual styling, camera zoom/follow, circle/symbol rendering, aim bar and phantom preview
+// owns: canvas 2D context, viewport scaling, camera, RGB fill cache, glyphs, trajectories, and telegraph
+// edit for: visual styling, camera zoom/follow, circle/symbol/trajectory/marker rendering
 
 const HEX = new Array(256);
 for (let i = 0; i < 256; i++) HEX[i] = (i < 16 ? '0' : '') + i.toString(16);
@@ -10,10 +10,20 @@ const packedRgb = new Int32Array(RENDER_SLOTS).fill(-1);
 const fillCss = new Array(RENDER_SLOTS).fill('#000000');
 const glyphDark = new Uint8Array(RENDER_SLOTS);
 
+const DASH_SOLID = [];
+const DASH_CUR = [4, 6];
+const DASH_LAUNCH = [8, 5];
+const DASH_PROP = [3, 5];
+const DASH_CHORD = [3, 3];
+const HIT_COLORS = ['', '#38e889', '#ff5263', '#ffbe3b'];
+
 const BG_COLOR = '#080a10';
 const GRID_COLOR = '#101522';
 const WALL_GLOW = '#1e2c48';
 const WALL_STROKE = '#4c6b9e';
+const PATH_CUR_COLOR = '#9cb2d6';
+const PATH_LAUNCH_COLOR = '#7ce2ff';
+const PATH_PROP_COLOR = '#cad6eb';
 const RIM_DARK = 'rgba(6, 8, 14, 0.55)';
 const PLAYER_RING = 'rgba(240, 246, 255, 0.32)';
 const CHARGE_ARC = '#38e889';
@@ -278,7 +288,90 @@ function drawTelegraph(ctx, w, eng) {
 	drawImpulseBar(ctx, x, y, w.rad[p], eng, pl);
 }
 
-function drawFrame(w, eng) {
+function drawPathSegments(ctx, path, color, dash, width, baseAlpha, horizon) {
+	if (!path || path.count === 0) return;
+	ctx.strokeStyle = color;
+	ctx.lineWidth = width;
+	ctx.setLineDash(dash);
+	for (let i = 0; i < path.count; i++) {
+		const fade = 1 - 0.72 * (path.t0[i] / horizon);
+		ctx.globalAlpha = baseAlpha * (fade > 0.18 ? fade : 0.18);
+		ctx.beginPath();
+		ctx.moveTo(path.x0[i], path.y0[i]);
+		ctx.lineTo(path.x1[i], path.y1[i]);
+		ctx.stroke();
+	}
+	ctx.globalAlpha = 1;
+	ctx.setLineDash(DASH_SOLID);
+}
+
+function drawTrajectories(ctx, pred) {
+	if (!pred) return;
+	drawPathSegments(ctx, pred.curPath, PATH_CUR_COLOR, DASH_CUR, 1.5, 0.42, pred.T_HORIZON);
+	if (!pred.launchActive) return;
+	drawPathSegments(ctx, pred.propPath, PATH_PROP_COLOR, DASH_PROP, 1.3, 0.34, pred.T_PROP_HORIZON);
+	drawPathSegments(ctx, pred.launchPath, PATH_LAUNCH_COLOR, DASH_LAUNCH, 1.9, 0.78, pred.T_HORIZON);
+}
+
+function drawHitSet(ctx, w, hits, shipRad, horizon, priAlpha, secAlpha) {
+	for (let k = 0; k < hits.count; k++) {
+		const targ = hits.target[k];
+		if (!w.alive[targ]) continue;
+		const sx = hits.shipX[k];
+		const sy = hits.shipY[k];
+		const tx = hits.targX[k];
+		const ty = hits.targY[k];
+		const tr = w.rad[targ];
+		const color = HIT_COLORS[hits.kind[k]];
+		const alpha = (k === 0 ? priAlpha : secAlpha) * (1 - 0.45 * (hits.time[k] / horizon));
+
+		ctx.strokeStyle = color;
+		ctx.fillStyle = color;
+		ctx.globalAlpha = alpha;
+		ctx.lineWidth = 1.2;
+		ctx.setLineDash(DASH_CHORD);
+		ctx.beginPath();
+		ctx.moveTo(sx, sy);
+		ctx.lineTo(tx, ty);
+		ctx.stroke();
+
+		ctx.setLineDash(DASH_SOLID);
+		ctx.lineWidth = k === 0 ? 1.8 : 1.2;
+		ctx.beginPath();
+		ctx.arc(tx, ty, tr, 0, TAU);
+		ctx.stroke();
+
+		ctx.beginPath();
+		ctx.arc(sx, sy, 3.2, 0, TAU);
+		ctx.fill();
+
+		if (k !== 0) continue;
+		const glyph = GLYPHS[w.sym[targ]];
+		if (glyph && tr >= 5) {
+			ctx.lineWidth = Math.max(1.4, tr * 0.1);
+			glyph(ctx, tx, ty, tr);
+		}
+		ctx.globalAlpha = alpha * 0.45;
+		ctx.lineWidth = 1.1;
+		ctx.beginPath();
+		ctx.arc(sx, sy, shipRad, 0, TAU);
+		ctx.stroke();
+	}
+	ctx.globalAlpha = 1;
+	ctx.setLineDash(DASH_SOLID);
+}
+
+function drawIntersections(ctx, w, eng, pred) {
+	if (!pred) return;
+	const p = w.playerIdx;
+	if (!w.alive[p]) return;
+	drawHitSet(ctx, w, pred.curHits, w.rad[p], pred.T_HORIZON, 0.42, 0.2);
+	if (pred.launchActive && eng) {
+		drawHitSet(ctx, w, pred.launchHits, eng.plan.radShipNew, pred.T_HORIZON, 0.88, 0.4);
+	}
+}
+
+function drawFrame(w, eng, pred) {
 	const ctx = render.ctx;
 	if (!ctx) return;
 	updateCamera(w);
@@ -294,9 +387,11 @@ function drawFrame(w, eng) {
 	ctx.setTransform(z, 0, 0, z, ox, oy);
 
 	drawArenaGrid(ctx, w.arenaW, w.arenaH);
+	drawTrajectories(ctx, pred);
 	for (let i = 0; i < w.MAX_CIRCLES; i++) {
 		if (w.alive[i]) drawCircle(ctx, w, i, eng);
 	}
+	drawIntersections(ctx, w, eng, pred);
 	drawTelegraph(ctx, w, eng);
 }
 

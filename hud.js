@@ -23,6 +23,7 @@ const S_PROP_B = 15;
 const S_PROP_UMAG = 16;
 const S_SHOT_M = 17;
 const S_SHOT_U = 18;
+const S_NEBULA_MODE = 19;
 
 const hudDom = {
 	panel: null,
@@ -48,6 +49,8 @@ const hudDom = {
 	swatch: null,
 	propInfo: null,
 	shotInfo: null,
+	nebulaMode: null,
+	nebulaInfo: null,
 	restart: null
 };
 
@@ -56,6 +59,7 @@ const hud = {
 	cache: hudCache,
 	worldRef: null,
 	engineRef: null,
+	fluxRef: null,
 	onRestart: null,
 	writes: 0,
 	init: initHud,
@@ -166,9 +170,18 @@ function onRestartClick(e) {
 	if (hud.onRestart) hud.onRestart();
 }
 
-function initHud(getById, w, eng, onRestart) {
+function onNebulaMode(e) {
+	releaseFocus(e);
+	const fx = hud.fluxRef;
+	if (!fx) return;
+	fx.setRingMode(hudDom.nebulaMode.checked);
+	hudCache[S_NEBULA_MODE] = -1;
+}
+
+function initHud(getById, w, eng, fx, onRestart) {
 	hud.worldRef = w;
 	hud.engineRef = eng;
+	hud.fluxRef = fx;
 	hud.onRestart = onRestart || null;
 	resetHudCache();
 
@@ -196,6 +209,8 @@ function initHud(getById, w, eng, onRestart) {
 	hudDom.swatch = getById('ui_prop_swatch');
 	hudDom.propInfo = getById('ui_prop_info');
 	hudDom.shotInfo = getById('ui_shot_info');
+	hudDom.nebulaMode = getById('ui_nebula_mode');
+	hudDom.nebulaInfo = getById('ui_nebula_info');
 	hudDom.restart = getById('ui_restart');
 
 	// Block mousedown/dblclick/wheel/contextmenu from reaching canvas while leaving window mouseup free
@@ -217,8 +232,9 @@ function initHud(getById, w, eng, onRestart) {
 	hudDom.preMag.addEventListener('click', onPresetMag);
 	hudDom.preDump.addEventListener('click', onPresetDump);
 	hudDom.restart.addEventListener('click', onRestartClick);
+	hudDom.nebulaMode.addEventListener('change', onNebulaMode);
 
-	syncHud(w, eng);
+	syncHud(w, eng, fx);
 }
 
 function syncReservesAndCharge(w, eng) {
@@ -302,10 +318,19 @@ function syncGeneratorAndMix(eng) {
 	}
 }
 
-function syncHud(w, eng) {
+function syncNebulaMode(fx) {
+	if (!hudDom.nebulaInfo) return;
+	const mode = fx && fx.ringMode ? 1 : 0;
+	if (slotChanged(S_NEBULA_MODE, mode)) {
+		hudDom.nebulaInfo.textContent = mode ? 'ring' : 'grid';
+	}
+}
+
+function syncHud(w, eng, fx) {
 	if (!hudDom.panel) return;
 	syncReservesAndCharge(w, eng);
 	syncGeneratorAndMix(eng);
+	syncNebulaMode(fx);
 }
 
 if (typeof module !== 'undefined') module.exports = hud;

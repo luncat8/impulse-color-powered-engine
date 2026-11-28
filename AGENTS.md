@@ -63,7 +63,7 @@ getObj().data().action()
 	engine.js — owns R generator, G charge, B% propellant speed cap, impulse launch.
 	controls.js — owns cursor aim, hold/dblclick mouse state, wheel, -=[]\R keys.
 	predict.js — owns wall-bounced trajectories and swept circle intersections.
-	flux.js — owns annihilation quarks, vacuum flux grid, delayed pair nucleation.
+	flux.js — owns annihilation quarks, vacuum flux grid, nebula ring condensation, delayed pair nucleation.
 	render.js — owns canvas 2D camera, circles, telegraphs, trajectories, flux visuals.
 	hud.js — owns #ui_panel burn-speed and propellant RGB mix DOM controls.
 - new code goes to its owner, never appended "because the file is already there". no owner exists -> new file + header + map entry.

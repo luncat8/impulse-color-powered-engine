@@ -20,7 +20,7 @@ function nextRand() {
 function seedArena(seed = 0x51f15e) {
 	rngState = seed | 0;
 	world.reset(2400, 1600);
-	flux.reset(world.arenaW, world.arenaH);
+	flux.reset(world.arenaW, world.arenaH, seed);
 	render.camReady = false;
 
 	const cx = world.arenaW * 0.5;
@@ -71,7 +71,7 @@ function frameTick(nowMs) {
 	engine.updatePlan(world);
 	predict.compute(world, engine);
 	render.draw(world, engine, predict, flux);
-	hud.sync(world, engine);
+	hud.sync(world, engine, flux);
 	requestAnimationFrame(frameTick);
 }
 
@@ -84,7 +84,7 @@ function boot() {
 	controls.init(canvas, world, engine, render);
 	controls.onRestart = restartArena;
 	seedArena();
-	hud.init($, world, engine, restartArena);
+	hud.init($, world, engine, flux, restartArena);
 	requestAnimationFrame(frameTick);
 }
 

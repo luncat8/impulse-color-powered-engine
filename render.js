@@ -4,9 +4,10 @@
 const HEX = new Array(256);
 for (let i = 0; i < 256; i++) HEX[i] = (i < 16 ? '0' : '') + i.toString(16);
 
-const RENDER_SLOTS = 449;
+const RENDER_SLOTS = 473;
 const PHANTOM_SLOT = 256;
 const FLUX_SLOT_BASE = 257;
+const NEBULA_SLOT_BASE = 449;
 const packedRgb = new Int32Array(RENDER_SLOTS).fill(-1);
 const fillCss = new Array(RENDER_SLOTS).fill('#000000');
 const glyphDark = new Uint8Array(RENDER_SLOTS);
@@ -375,6 +376,113 @@ function drawIntersections(ctx, w, eng, pred) {
 	}
 }
 
+function drawLens(ctx, x1, y1, r1, x2, y2, r2, color, alpha) {
+	const dx = x2 - x1;
+	const dy = y2 - y1;
+	const d = Math.hypot(dx, dy);
+	if (d < 1e-4 || d >= r1 + r2 || d <= Math.abs(r1 - r2)) return;
+	const a = (r1 * r1 - r2 * r2 + d * d) / (2 * d);
+	const h = Math.sqrt(Math.max(0, r1 * r1 - a * a));
+	const px = x1 + a * dx / d;
+	const py = y1 + a * dy / d;
+	const ix1 = px - h * dy / d;
+	const iy1 = py + h * dx / d;
+	const ix2 = px + h * dy / d;
+	const iy2 = py - h * dx / d;
+	const a1 = Math.atan2(iy1 - y1, ix1 - x1);
+	const a2 = Math.atan2(iy2 - y1, ix2 - x1);
+	const b1 = Math.atan2(iy1 - y2, ix1 - x2);
+	const b2 = Math.atan2(iy2 - y2, ix2 - x2);
+	ctx.fillStyle = color;
+	ctx.globalAlpha = alpha;
+	ctx.beginPath();
+	ctx.moveTo(ix1, iy1);
+	ctx.arc(x1, y1, r1, a1, a2, false);
+	ctx.lineTo(ix2, iy2);
+	ctx.arc(x2, y2, r2, b2, b1, true);
+	ctx.closePath();
+	ctx.fill();
+}
+
+function drawNebulae(ctx, fx) {
+	if (!fx.ringMode) return;
+	ctx.globalCompositeOperation = 'lighter';
+	ctx.lineCap = 'round';
+
+	for (let n = 0; n < fx.MAX_NEBULAE; n++) {
+		if (!fx.nalive[n]) continue;
+		const x = fx.nx[n];
+		const y = fx.ny[n];
+		const r = fx.nrad[n];
+		const m = fx.nmass[n];
+		const slot = NEBULA_SLOT_BASE + n;
+		syncColorCache(slot, fx.nr[n], fx.ng[n], fx.nb[n]);
+		const color = fillCss[slot];
+		const flash = fx.nflash[n];
+		const readiness = Math.min(1, m / fx.SPAWN_MASS);
+		const alpha = 0.16 * readiness + flash * 2.2;
+
+		ctx.fillStyle = color;
+		ctx.globalAlpha = 0.10 * readiness;
+		ctx.beginPath();
+		ctx.arc(x, y, r * 0.5, 0, TAU);
+		ctx.fill();
+
+		ctx.strokeStyle = color;
+		ctx.globalAlpha = alpha > 1 ? 1 : alpha;
+		ctx.lineWidth = r * 0.16;
+		ctx.beginPath();
+		ctx.arc(x, y, r, 0, TAU);
+		ctx.stroke();
+
+		const prog = fx.ntimer[n] / fx.NUCLEATE_DELAY;
+		if (fx.ntimer[n] > 0.04) {
+			const pr = prog > 1 ? 1 : prog;
+			ctx.globalAlpha = 0.3 + 0.6 * pr;
+			ctx.lineWidth = 2;
+			ctx.beginPath();
+			ctx.arc(x, y, r + 6 - 4 * pr, 0, TAU);
+			ctx.stroke();
+		}
+	}
+
+	for (let a = 0; a < fx.MAX_NEBULAE; a++) {
+		if (!fx.nalive[a]) continue;
+		for (let b = a + 1; b < fx.MAX_NEBULAE; b++) {
+			if (!fx.nalive[b]) continue;
+			const dx = fx.nx[b] - fx.nx[a];
+			const dy = fx.ny[b] - fx.ny[a];
+			const d = Math.hypot(dx, dy);
+			if (d >= fx.nrad[a] + fx.nrad[b] || d < 1e-4) continue;
+			const slotA = NEBULA_SLOT_BASE + a;
+			syncColorCache(slotA, fx.nr[a], fx.ng[a], fx.nb[a]);
+			const prog = Math.min(1, Math.max(fx.ntimer[a], fx.ntimer[b]) / fx.NUCLEATE_DELAY);
+			drawLens(ctx, fx.nx[a], fx.ny[a], fx.nrad[a], fx.nx[b], fx.ny[b], fx.nrad[b], fillCss[slotA], 0.10 + 0.28 * prog);
+		}
+	}
+
+	for (let i = 0; i < fx.MAX_QUARKS; i++) {
+		if (!fx.qalive[i] || fx.qstate[i] !== fx.QS_RING) continue;
+		const cr = fx.qr[i];
+		const cg = fx.qg[i];
+		const cb = fx.qb[i];
+		ctx.strokeStyle = cr >= cg && cr >= cb ? QUARK_R_COLOR : cg >= cb ? QUARK_G_COLOR : QUARK_B_COLOR;
+		ctx.fillStyle = ctx.strokeStyle;
+		ctx.globalAlpha = 0.85;
+		ctx.beginPath();
+		ctx.arc(fx.qx[i], fx.qy[i], 2.2, 0, TAU);
+		ctx.fill();
+		ctx.globalAlpha = 0.4;
+		ctx.lineWidth = 1.4;
+		ctx.beginPath();
+		ctx.moveTo(fx.qx[i] - fx.qvx[i] * 0.03, fx.qy[i] - fx.qvy[i] * 0.03);
+		ctx.lineTo(fx.qx[i], fx.qy[i]);
+		ctx.stroke();
+	}
+
+	ctx.globalAlpha = 1;
+}
+
 function drawFluxLayer(ctx, w, fx) {
 	if (!fx) return;
 	const cellW = w.arenaW / fx.GRID_W;
@@ -401,7 +509,7 @@ function drawFluxLayer(ctx, w, fx) {
 		const color = fillCss[slot];
 
 		if (m >= 0.12) {
-			let norm = m / fx.NUCLEATE_MASS;
+			let norm = m / fx.SPAWN_MASS;
 			if (norm > 1.3) norm = 1.3;
 			ctx.fillStyle = color;
 			ctx.globalAlpha = 0.10 * norm;
@@ -431,6 +539,8 @@ function drawFluxLayer(ctx, w, fx) {
 			}
 		}
 	}
+
+	drawNebulae(ctx, fx);
 
 	ctx.lineWidth = 2.2;
 	for (let i = 0; i < fx.MAX_QUARKS; i++) {

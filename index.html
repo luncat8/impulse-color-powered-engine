@@ -3,9 +3,36 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title></title>
+<title>impulse color powered engine</title>
+<style>
+	html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0d12; }
+	#canv { display: block; width: 100vw; height: 100vh; cursor: crosshair; }
+	#gui { position: fixed; top: 10px; left: 10px; background: rgba(16, 19, 26, .82);
+		color: #cdd6e4; font: 12px/1.5 monospace; padding: 8px 10px; border-radius: 6px;
+		user-select: none; min-width: 230px; }
+	#gui label { display: block; white-space: nowrap; }
+	#gui input { vertical-align: middle; width: 110px; }
+	#hud { white-space: pre; margin-top: 6px; color: #9fb0c8; }
+	#hint { position: fixed; bottom: 8px; left: 50%; transform: translateX(-50%);
+		color: #55617a; font: 11px monospace; user-select: none; }
+</style>
 </head>
 <body>
 <canvas id="canv"></canvas>
+<div id="gui">
+	<label>burn <input id="burn" type="range" min="0" max="8" step="0.1" value="0"></label>
+	<label>mix R <input id="mixR" type="range" min="0" max="100" step="1" value="30"></label>
+	<label>mix G <input id="mixG" type="range" min="0" max="100" step="1" value="30"></label>
+	<label>mix B <input id="mixB" type="range" min="0" max="100" step="1" value="40"></label>
+	<div id="hud"></div>
+</div>
+<div id="hint">hold: aim &amp; charge ejecta · click again: launch · wheel: exhaust speed · panel: burn rate &amp; propellant mix</div>
+<script src="world.js"></script>
+<script src="engine.js"></script>
+<script src="input.js"></script>
+<script src="traj.js"></script>
+<script src="render.js"></script>
+<script src="ui.js"></script>
+<script src="main.js"></script>
 </body>
 </html>

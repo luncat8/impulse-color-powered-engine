@@ -21,10 +21,10 @@ const $ = id => document.getElementById(id);
 - no banners, no commented-out code, no TODOs in code — that goes to plan or findings instead.
 
 good:
-	// 2x step: halves samples, still >60fps (plan 0.3, log 11-02)
+        // 2x step: halves samples, still >60fps (plan 0.3, log 11-02)
 not good:
-	// increment i
-	// loop over items
+        // increment i
+        // loop over items
 
 - no legacy support, no old versions, no outdated browsers, no leftovers and no over protecting from unreal edge cases. we need clean architecture.
 
@@ -53,13 +53,18 @@ getObj().data().action()
 ## files
 
 - every source file starts with a 1-2 line header:
-	// owns: input handling and rebinding
-	// edit for: key maps, bind changes
+        // owns: input handling and rebinding
+        // edit for: key maps, bind changes
 - relevance is decided from head -12. never read a full file just to learn what it is.
 
 - keep this map updated when ownership changes:
-	main.js — owns boot/wiring only. edit for load order, boot, wiring.
-	ui.js — owns <ui concern>. edit for <ui changes>.
+        world.js — owns circle store, charge model, collisions, npc population. edit for physics rules, spawn tuning.
+        engine.js — owns player powertrain: burn, propellant pick, aim, launch. edit for energy constants, thrust curve.
+        input.js — owns pointer events and double-press detection. edit for bindings, dbl window, wheel factor.
+        traj.js — owns trajectory prediction and impact markers. edit for horizon, marker styling.
+        render.js — owns canvas, camera, drawing, particles. edit for visuals, zoom, pool size.
+        ui.js — owns gui sliders and hud text. edit for readouts, slider ranges.
+        main.js — owns $, boot order, frame loop. edit for boot steps, step rate.
 - new code goes to its owner, never appended "because the file is already there". no owner exists -> new file + header + map entry.
 - Keep files under ~600 lines where practical. Go beyond that only with a reason
 - moves are pure moves: contiguous ranges, snap to enclosing declarations, no behavior change.
@@ -79,18 +84,18 @@ getObj().data().action()
 - worklog = index + evidence, not a diary. it has two future readers: the agent bisecting a regression into this change, and whoever forks or reimplements.
 - worklog is named after its plan: archive/0.1.0-plan.md -> archive/0.1.0-worklog.md.
 - entry <= 15 lines:
-	plan id
-	changed: file + nature (move/feature/fix), one line each
-	validation: what ran, result, key numbers
-	decisions and why — the only part anyone rereads
-	pitfalls: one line here, full note in findings
-	next step suggestion
+        plan id
+        changed: file + nature (move/feature/fix), one line each
+        validation: what ran, result, key numbers
+        decisions and why — the only part anyone rereads
+        pitfalls: one line here, full note in findings
+        next step suggestion
 - never record: plan restatement, attempt narrative, code walkthrough. git already has the diff.
 - placement of process text:
-	archive/ — how it was done
-	findings — reusable lessons
-	README — how to run only, <=10 lines, changes only when run instructions change
-	in-game help / tooltips — written as if the product shipped today
+        archive/ — how it was done
+        findings — reusable lessons
+        README — how to run only, <=10 lines, changes only when run instructions change
+        in-game help / tooltips — written as if the product shipped today
 - dev-process text anywhere else (README, in-game help, UI, tooltips) = defect.
 - "we added a button to sum a and b" never exists outside archive/.
 
@@ -98,17 +103,17 @@ getObj().data().action()
 
 - experiments/ — node measurement scripts, never loaded by the page.
 - logs are machine format: fixed keys, fixed units, one line per metric.
-	fps_pre=58 fps_post=61 step=2x plan=0.3
-	a log a human must parse is a defect.
+        fps_pre=58 fps_post=61 step=2x plan=0.3
+        a log a human must parse is a defect.
 - comparison = a ~15-line node script: diff two logs by key, flag |delta| > 5%. conclusion (1 sentence + numbers) -> findings, raw stays in logs.
 - keep only runs that produced a decision. prune the rest when the plan closes.
 
 ## validation
 
 - scope = blast radius of the change. never "run everything to be safe".
-	L0	node --check on touched files. every edit batch. seconds.
-	L1	targeted smoke of the touched area (dom_smoke etc.). after a behavior change or a code move.
-	L2	full suite + manual pass list. plan completion, handoff, or shared/boot files touched (index.html, load order, composer).
+        L0      node --check on touched files. every edit batch. seconds.
+        L1      targeted smoke of the touched area (dom_smoke etc.). after a behavior change or a code move.
+        L2      full suite + manual pass list. plan completion, handoff, or shared/boot files touched (index.html, load order, composer).
 - leaf file touched -> L1 max. shared/boot touched -> L2.
 - previous stage's validation stands until something it covers changes. no reruns to feel safe.
 - batch checks at checkpoints, never per file inside one move. full tests after every work = CPU defect.
@@ -131,8 +136,7 @@ getObj().data().action()
 
 [rewritten each phase, never accumulated. only constraints that matter right now. delete lines that stopped mattering.]
 
-e.g. splitting ui.js per plan 0.4: dom_smoke after each move, benches at end only.
-e.g. experiment loader derives scripts from index.html and runs them in one VM context.
+0.1 shipped (world/engine/input/traj/render/ui/main + boot_smoke). before 0.2: browser click-through on the manual pass list, then economy tuning pass if launches feel too costly.
 
 ## housekeeping
 

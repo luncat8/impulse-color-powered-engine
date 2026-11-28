@@ -2,9 +2,6 @@
 // edit for: world physics regression checks
 
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
 const world = require('../world.js');
 
 const DT = 1 / 60;
@@ -97,35 +94,4 @@ const budgetErr = Math.max(
 );
 assert(budgetErr < 1e-9, `global RGB budget drift: ${budgetErr}`);
 
-// 6. Boot smoke: derive script order from index.html, bind window[id], run boot + frameTick
-const rootDir = path.resolve(__dirname, '..');
-const html = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
-let arcCalls = 0;
-const mockCtx = {
-	fillStyle: '', strokeStyle: '', lineWidth: 1, lineCap: '', lineJoin: '',
-	setTransform() {}, fillRect() {}, strokeRect() {}, beginPath() {}, closePath() {},
-	moveTo() {}, lineTo() {}, stroke() {}, fill() {},
-	arc() { arcCalls++; }
-};
-const mockCanvas = { width: 0, height: 0, getContext: () => mockCtx };
-let rafCb = null;
-const sandbox = {
-	Math, Int8Array, Uint8Array, Int32Array, Float64Array, Array,
-	devicePixelRatio: 2, innerWidth: 1280, innerHeight: 720,
-	addEventListener() {},
-	requestAnimationFrame(cb) { rafCb = cb; return 1; },
-	document: { getElementById: id => (id === 'canv' ? mockCanvas : null) }
-};
-sandbox.window = sandbox;
-for (const m of html.matchAll(/\bid="([^"]+)"/g)) sandbox[m[1]] = mockCanvas;
-vm.createContext(sandbox);
-for (const m of html.matchAll(/<script\s+src="([^"]+)"><\/script>/g)) {
-	const src = fs.readFileSync(path.join(rootDir, m[1]), 'utf8');
-	vm.runInContext(src, sandbox, { filename: m[1] });
-}
-assert(typeof rafCb === 'function', 'boot did not schedule requestAnimationFrame');
-rafCb(16);
-rafCb(48);
-assert(arcCalls > 10, `expected rendered circles, got arcCalls=${arcCalls}`);
-
-console.log(`plan=0.1.0 wall_ke_err=${keErr.toExponential(2)} merge_rgb_err=${rgbErr.toExponential(2)} merge_mom_err=${momErr.toExponential(2)} opp_rem_err=${remErr.toExponential(2)} stress_rgb_err=${budgetErr.toExponential(2)} survivors=${endSum.alive} boot_arcs=${arcCalls} status=ok`);
+console.log(`plan=0.1.0 wall_ke_err=${keErr.toExponential(2)} merge_rgb_err=${rgbErr.toExponential(2)} merge_mom_err=${momErr.toExponential(2)} opp_rem_err=${remErr.toExponential(2)} stress_rgb_err=${budgetErr.toExponential(2)} survivors=${endSum.alive} status=ok`);

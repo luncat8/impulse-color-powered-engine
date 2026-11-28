@@ -42,6 +42,8 @@ function seedArena(seed = 0x51f15e) {
 		const sym = roll < 0.14 ? world.SYM_NONE : 1 + ((roll - 0.14) / 0.86 * 4) | 0;
 		world.spawn(x, y, Math.cos(ang) * spd, Math.sin(ang) * spd, r, g, b, sym);
 	}
+	engine.reset(world);
+	controls.reset();
 }
 
 function frameTick(nowMs) {
@@ -52,15 +54,20 @@ function frameTick(nowMs) {
 	accumSec += elapsed;
 
 	while (accumSec >= FIXED_DT) {
+		controls.step(FIXED_DT);
+		engine.step(world, FIXED_DT);
 		world.step(FIXED_DT);
+		engine.updatePlan(world);
 		accumSec -= FIXED_DT;
 	}
-	render.draw(world);
+	render.draw(world, engine);
 	requestAnimationFrame(frameTick);
 }
 
 function boot() {
-	render.init($('canv'));
+	const canvas = $('canv');
+	render.init(canvas);
+	controls.init(canvas, world, engine, render);
 	seedArena();
 	requestAnimationFrame(frameTick);
 }

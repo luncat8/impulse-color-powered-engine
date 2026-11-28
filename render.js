@@ -1,10 +1,11 @@
-// owns: canvas 2D context, viewport scaling, camera framing, normalized RGB fill cache, symbol glyphs
-// edit for: visual styling, camera zoom/follow, circle and symbol rendering
+// owns: canvas 2D context, viewport scaling, camera framing, normalized RGB fill cache, glyphs, impulse telegraph
+// edit for: visual styling, camera zoom/follow, circle/symbol rendering, aim bar and phantom preview
 
 const HEX = new Array(256);
 for (let i = 0; i < 256; i++) HEX[i] = (i < 16 ? '0' : '') + i.toString(16);
 
-const RENDER_SLOTS = 256;
+const RENDER_SLOTS = 257;
+const PHANTOM_SLOT = 256;
 const packedRgb = new Int32Array(RENDER_SLOTS).fill(-1);
 const fillCss = new Array(RENDER_SLOTS).fill('#000000');
 const glyphDark = new Uint8Array(RENDER_SLOTS);
@@ -14,12 +15,23 @@ const GRID_COLOR = '#101522';
 const WALL_GLOW = '#1e2c48';
 const WALL_STROKE = '#4c6b9e';
 const RIM_DARK = 'rgba(6, 8, 14, 0.55)';
-const PLAYER_RING = 'rgba(240, 246, 255, 0.78)';
+const PLAYER_RING = 'rgba(240, 246, 255, 0.32)';
+const CHARGE_ARC = '#38e889';
+const POST_RING = 'rgba(240, 246, 255, 0.38)';
+const PHANTOM_RIM = 'rgba(240, 246, 255, 0.72)';
+const BAR_TRACK = 'rgba(180, 198, 230, 0.25)';
+const BAR_ACTIVE = '#f0f6ff';
+const BAR_BLOCKED = '#ff6b6b';
+const TICK_MAG = '#4da6ff';
+const TICK_ENG = '#38e889';
 const INK_DARK = '#090c14';
 const INK_LIGHT = '#f3f7ff';
 const GRID_STEP = 200;
 const VIEW_SPAN_W = 1600;
 const VIEW_SPAN_H = 1050;
+const BAR_SCALE = 0.45;
+const HALF_PI = Math.PI * 0.5;
+const TAU = Math.PI * 2;
 
 function drawPlus(ctx, x, y, r) {
 	const s = r * 0.38;
@@ -146,7 +158,7 @@ function drawArenaGrid(ctx, arenaW, arenaH) {
 	ctx.strokeRect(0, 0, arenaW, arenaH);
 }
 
-function drawCircle(ctx, w, i) {
+function drawCircle(ctx, w, i, eng) {
 	const x = w.x[i];
 	const y = w.y[i];
 	const rad = w.rad[i];
@@ -154,7 +166,7 @@ function drawCircle(ctx, w, i) {
 
 	ctx.fillStyle = fillCss[i];
 	ctx.beginPath();
-	ctx.arc(x, y, rad, 0, Math.PI * 2);
+	ctx.arc(x, y, rad, 0, TAU);
 	ctx.fill();
 
 	ctx.strokeStyle = RIM_DARK;
@@ -163,10 +175,18 @@ function drawCircle(ctx, w, i) {
 
 	if (i === w.playerIdx) {
 		ctx.strokeStyle = PLAYER_RING;
-		ctx.lineWidth = 2;
+		ctx.lineWidth = 2.2;
 		ctx.beginPath();
-		ctx.arc(x, y, rad + 4.5, 0, Math.PI * 2);
+		ctx.arc(x, y, rad + 4.5, 0, TAU);
 		ctx.stroke();
+		if (eng && eng.maxCharge > 0 && eng.charge > 0) {
+			const ratio = Math.min(1, eng.charge / eng.maxCharge);
+			ctx.strokeStyle = CHARGE_ARC;
+			ctx.lineWidth = 2.4;
+			ctx.beginPath();
+			ctx.arc(x, y, rad + 4.5, -HALF_PI, -HALF_PI + TAU * ratio);
+			ctx.stroke();
+		}
 	}
 
 	const glyph = GLYPHS[w.sym[i]];
@@ -178,7 +198,87 @@ function drawCircle(ctx, w, i) {
 	glyph(ctx, x, y, rad);
 }
 
-function drawFrame(w) {
+function drawBarTick(ctx, bx, by, px, py, dist, color) {
+	const tx = bx + px * dist;
+	const ty = by + py * dist;
+	const nx = -py * 5.5;
+	const ny = px * 5.5;
+	ctx.strokeStyle = color;
+	ctx.lineWidth = 2;
+	ctx.beginPath();
+	ctx.moveTo(tx - nx, ty - ny);
+	ctx.lineTo(tx + nx, ty + ny);
+	ctx.stroke();
+}
+
+function drawPropellantPhantom(ctx, pl) {
+	syncColorCache(PHANTOM_SLOT, pl.rp, pl.gp, pl.bp);
+	ctx.globalAlpha = 0.42;
+	ctx.fillStyle = fillCss[PHANTOM_SLOT];
+	ctx.beginPath();
+	ctx.arc(pl.xProp, pl.yProp, pl.radProp, 0, TAU);
+	ctx.fill();
+	ctx.globalAlpha = 1;
+	ctx.strokeStyle = PHANTOM_RIM;
+	ctx.lineWidth = 1.4;
+	ctx.stroke();
+}
+
+function drawImpulseBar(ctx, x, y, rad, eng, pl) {
+	const dx = eng.aimDx;
+	const dy = eng.aimDy;
+	const startR = rad + 8;
+	const bx = x + dx * startR;
+	const by = y + dy * startR;
+	const reqLen = eng.reqSpeed * BAR_SCALE;
+	const effLen = pl.uEff * BAR_SCALE;
+
+	ctx.lineCap = 'round';
+	ctx.strokeStyle = BAR_TRACK;
+	ctx.lineWidth = 3;
+	ctx.beginPath();
+	ctx.moveTo(bx, by);
+	ctx.lineTo(bx + dx * reqLen, by + dy * reqLen);
+	ctx.stroke();
+
+	if (effLen > 0.5) {
+		ctx.strokeStyle = BAR_ACTIVE;
+		ctx.lineWidth = 3.2;
+		ctx.beginPath();
+		ctx.moveTo(bx, by);
+		ctx.lineTo(bx + dx * effLen, by + dy * effLen);
+		ctx.stroke();
+	} else {
+		drawBarTick(ctx, bx, by, dx, dy, 0, BAR_BLOCKED);
+	}
+
+	if (pl.uMag < eng.reqSpeed - 0.5) {
+		drawBarTick(ctx, bx, by, dx, dy, pl.uMag * BAR_SCALE, TICK_MAG);
+	}
+	if (pl.uEnergy < eng.reqSpeed - 0.5) {
+		drawBarTick(ctx, bx, by, dx, dy, pl.uEnergy * BAR_SCALE, TICK_ENG);
+	}
+}
+
+function drawTelegraph(ctx, w, eng) {
+	if (!eng) return;
+	const p = w.playerIdx;
+	const pl = eng.plan;
+	if (!w.alive[p] || !pl.valid) return;
+
+	const x = w.x[p];
+	const y = w.y[p];
+	ctx.strokeStyle = POST_RING;
+	ctx.lineWidth = 1.2;
+	ctx.beginPath();
+	ctx.arc(x, y, pl.radShipNew, 0, TAU);
+	ctx.stroke();
+
+	drawPropellantPhantom(ctx, pl);
+	drawImpulseBar(ctx, x, y, w.rad[p], eng, pl);
+}
+
+function drawFrame(w, eng) {
 	const ctx = render.ctx;
 	if (!ctx) return;
 	updateCamera(w);
@@ -195,8 +295,9 @@ function drawFrame(w) {
 
 	drawArenaGrid(ctx, w.arenaW, w.arenaH);
 	for (let i = 0; i < w.MAX_CIRCLES; i++) {
-		if (w.alive[i]) drawCircle(ctx, w, i);
+		if (w.alive[i]) drawCircle(ctx, w, i, eng);
 	}
+	drawTelegraph(ctx, w, eng);
 }
 
 if (typeof module !== 'undefined') module.exports = render;

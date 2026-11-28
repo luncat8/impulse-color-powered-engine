@@ -40,3 +40,32 @@ for engine possible to choose which mix it use. remainder stays. conserve amount
 
 draw normalized color
 
+
+
+### nebula condensation
+
+i suggest add some invisible background noise or seeded noise function with different quarks to add to nebulas so total threshold will be less then now and it will actually spawn.
+
+#### checkbox to enable another nebula condensation mode
+
+quarks move and look for nebula to sit it. nebula accept only same color quark wit some random to not accept on the rim but delay to move quark some distance and positioned more good looking on the ring. nebula rotates as ring with keep rotation from moving quarks that nebula accepted. we see quarks as particles on rotated nebula ring.
+when nebula overlaps the overlapping area created mode density of quarks and this cause more probability of condense.
+think what i miss to make it good looking, positioning and interesting.
+
+
+## implement camera zoom
+
+keyboard+mouse: cursor movement while shift pressed
+gesture
+
+### retune
+
+make generator less efficient (burn 2x more for same charge). burn to quarks.
+
+make engine more power (8x speed), keep efficiency 
+
+## settings
+
+add settings gui panel to adjust these parameters and ⧉ button to copy to clipboard so i can paste parameters to chat
+
+

@@ -40,3 +40,52 @@ for engine possible to choose which mix it use. remainder stays. conserve amount
 
 draw normalized color
 
+
+
+### nebula condensation
+
+each captured quark transfers its *tangential* momentum into the nebula's
+
+Nebulae breathe (ring radius grows with mass), drift slowly,
+
+Player-safe clearance and metaball render:
+each quark create density around it. + maybe some ring base level. overlapping this density wit other nebula may spawn circles. player and other existing circles has temporal decrement on the map around it - it visible as metaball subtraction and in these area low spawn probability.
+
+moving quark may create minimal nebulae in clear area.
+
+####
+i suggest add some invisible background noise (Catalyst bias) or seeded noise function with different quarks to add to nebulas so total threshold will be less then now and it will actually spawn. this also made nebula density metaball map more interesting.
+
+
+#### checkbox to enable another nebula condensation mode
+
+quarks move until intersect with same color nebula. nebula accept only same color quark with some random delay to not sit on the rim but delay to move more and positioned randomly good looking on the ring. nebula rotates as ring with keep rotation from moving quarks that nebula accepted, like keep impulse and momentum. we see quarks as particles on rotated nebula ring.
+when nebulas overlaps the overlapping area created mode density of quarks and this cause more probability of condense.
+think what i miss to make it good looking, positioning and interesting.
+
+each captured quark transfers its *tangential* momentum into the nebula's
+
+Nebulae breathe (ring radius grows with mass), drift slowly,
+
+Player-safe clearance and metaball render:
+each quark create density around it. + maybe some ring base level. overlapping this density wit other nebula may spawn circles. player and other existing circles has temporal decrement on the map around it - it visible as metaball subtraction and in these area low spawn probability.
+
+moving quark may create minimal nebulae in clear area.
+
+
+## implement camera zoom
+
+keyboard+mouse: cursor movement while shift pressed
+gesture
+
+### retune
+
+make generator less efficient (burn 2x more for same charge). burn to quarks.
+
+make engine more power (8x speed), keep efficiency 
+
+## settings
+
+add settings gui panel to adjust these parameters and ⧉ button to copy to clipboard so i can paste parameters to chat
+
+

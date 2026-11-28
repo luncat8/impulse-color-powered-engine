@@ -44,7 +44,18 @@ draw normalized color
 
 ### nebula condensation
 
-i suggest add some invisible background noise or seeded noise function with different quarks to add to nebulas so total threshold will be less then now and it will actually spawn.
+each captured quark transfers its *tangential* momentum into the nebula's
+
+Nebulae breathe (ring radius grows with mass), drift slowly,
+
+Player-safe clearance and metaball render:
+each quark create density around it. + maybe some ring base level. overlapping this density wit other nebula may spawn circles. player and other existing circles has temporal decrement on the map around it - it visible as metaball subtraction and in these area low spawn probability.
+
+moving quark may create minimal nebulae in clear area.
+
+####
+i suggest add some invisible background noise (Catalyst bias) or seeded noise function with different quarks to add to nebulas so total threshold will be less then now and it will actually spawn. this also made nebula density metaball map more interesting.
+
 
 #### checkbox to enable another nebula condensation mode
 

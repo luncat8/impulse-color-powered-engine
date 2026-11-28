@@ -4,9 +4,10 @@
 const HEX = new Array(256);
 for (let i = 0; i < 256; i++) HEX[i] = (i < 16 ? '0' : '') + i.toString(16);
 
-const RENDER_SLOTS = 449;
+const RENDER_SLOTS = 465;
 const PHANTOM_SLOT = 256;
 const FLUX_SLOT_BASE = 257;
+const NEBULA_SLOT_BASE = 449;
 const packedRgb = new Int32Array(RENDER_SLOTS).fill(-1);
 const fillCss = new Array(RENDER_SLOTS).fill('#000000');
 const glyphDark = new Uint8Array(RENDER_SLOTS);
@@ -398,6 +399,71 @@ function drawIntersections(ctx, w, eng, pred) {
 	}
 }
 
+function drawNebulae(ctx, w, fx) {
+	if (!fx.ringMode) return;
+	ctx.lineCap = 'round';
+	for (let n = 0; n < fx.MAX_NEBULAE; n++) {
+		if (!fx.nebAlive[n]) continue;
+		const x = fx.nebX[n];
+		const y = fx.nebY[n];
+		const slot = NEBULA_SLOT_BASE + n;
+		syncColorCache(slot, fx.nebTintR[n], fx.nebTintG[n], fx.nebTintB[n]);
+		const color = fillCss[slot];
+		let norm = fx.nebMass[n] / fx.NUCLEATE_MASS;
+		if (norm > 1.3) norm = 1.3;
+		let prog = fx.nebTimer[n] / (fx.NUCLEATE_DELAY * 0.6);
+		if (prog > 1) prog = 1;
+		const effR = fx.nebRingR[n] * (1 - 0.25 * prog);
+		const fade = fx.nebScale[n];
+
+		ctx.fillStyle = color;
+		ctx.globalAlpha = (0.05 + 0.08 * norm) * fade;
+		ctx.beginPath();
+		ctx.arc(x, y, effR * 0.6, 0, TAU);
+		ctx.fill();
+
+		ctx.strokeStyle = color;
+		ctx.globalAlpha = (0.18 + 0.45 * norm) * fade;
+		ctx.lineWidth = 2;
+		ctx.beginPath();
+		ctx.arc(x, y, effR, 0, TAU);
+		ctx.stroke();
+
+		ctx.globalAlpha = 0.5 * fade;
+		ctx.lineWidth = 3;
+		ctx.beginPath();
+		ctx.arc(x, y, effR, fx.nebAngle[n], fx.nebAngle[n] + 1.1);
+		ctx.stroke();
+
+		if (prog > 0.04) {
+			ctx.globalAlpha = (0.3 + 0.6 * prog) * fade;
+			ctx.lineWidth = 1.8;
+			ctx.beginPath();
+			ctx.arc(x, y, effR * (1 - 0.4 * prog), 0, TAU);
+			ctx.stroke();
+		}
+
+		const partner = fx.nebPartner[n];
+		if (partner >= 0 && fx.nebOverlap[n] > 0.05) {
+			const mx = 0.5 * (x + fx.nebX[partner]);
+			const my = 0.5 * (y + fx.nebY[partner]);
+			ctx.globalAlpha = (0.05 + 0.12 * fx.nebOverlap[n]) * fade;
+			ctx.beginPath();
+			ctx.arc(mx, my, effR * 0.45 * fx.nebOverlap[n] + 8, 0, TAU);
+			ctx.fill();
+		}
+
+		if (fx.nebRipple[n] > 0.02) {
+			ctx.globalAlpha = fx.nebRipple[n] * 0.6 * fade;
+			ctx.lineWidth = 2;
+			ctx.beginPath();
+			ctx.arc(x, y, effR + (1 - fx.nebRipple[n]) * 12, fx.nebRippleAng[n] - 0.7, fx.nebRippleAng[n] + 0.7);
+			ctx.stroke();
+		}
+	}
+	ctx.globalAlpha = 1;
+}
+
 function drawFluxLayer(ctx, w, fx) {
 	if (!fx) return;
 	const cellW = w.arenaW / fx.GRID_W;
@@ -454,6 +520,8 @@ function drawFluxLayer(ctx, w, fx) {
 			}
 		}
 	}
+
+	drawNebulae(ctx, w, fx);
 
 	ctx.lineWidth = 2.2;
 	for (let i = 0; i < fx.MAX_QUARKS; i++) {

@@ -66,4 +66,12 @@ rafCb(16);
 rafCb(48);
 assert(drawOps > 60, `expected rendered circles, flux, and telegraph, got drawOps=${drawOps}`);
 
+// Ring mode must render its nebulae without throwing: enable it and draw a frame
+const opsBeforeRing = drawOps;
+vm.runInContext('flux.ringMode = 1;', sandbox);
+rafCb(64);
+rafCb(80);
+assert(drawOps > opsBeforeRing + 4, `ring mode must draw nebula rings, got drawOps delta=${drawOps - opsBeforeRing}`);
+vm.runInContext('flux.ringMode = 0;', sandbox);
+
 console.log(`boot_smoke=ok scripts=${scripts.length} ids=${elements.size} draw_ops=${drawOps}`);

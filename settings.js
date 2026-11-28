@@ -1,4 +1,4 @@
-// owns: #ui_settings runtime tunables (nebula noise, nucleation threshold, generator efficiency, engine speed) and clipboard export
+// owns: #ui_settings runtime tunables (nebula noise, nucleation threshold, generator efficiency, engine speed, ring condensation mode) and clipboard export
 // edit for: exposed parameter list, slider ranges, copy payload format
 
 const COPY_GLYPH = '⧉';
@@ -32,7 +32,8 @@ function collectParamsText() {
 	return 'noise=' + fluxRef.noiseRate.toFixed(3) +
 		' nucMass=' + fluxRef.NUCLEATE_MASS +
 		' genEff=' + engineRef.genEff.toFixed(2) +
-		' uMax=' + engineRef.uMax;
+		' uMax=' + engineRef.uMax +
+		' ring=' + (fluxRef.ringMode ? 1 : 0);
 }
 
 function flashCopy(label) {
@@ -81,6 +82,15 @@ function initSettings(getById, fx, eng) {
 			engineRef.clampReqSpeed(engineRef.reqSpeed);
 		},
 		v => String(v));
+
+	const ringEl = getById('ui_set_ring');
+	if (ringEl) {
+		ringEl.checked = !!fluxRef.ringMode;
+		ringEl.addEventListener('change', () => {
+			fluxRef.ringMode = ringEl.checked ? 1 : 0;
+			ringEl.blur();
+		});
+	}
 
 	copyBtn = getById('ui_copy');
 	copyBtn.textContent = COPY_GLYPH;

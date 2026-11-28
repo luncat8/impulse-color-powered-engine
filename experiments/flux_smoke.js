@@ -130,4 +130,52 @@ for (let s = 0; s < 3600; s++) {
 assert(noisePairs >= 3, `background noise must nucleate pairs without annihilations, got ${noisePairs}`);
 assert(noiseRgbErr < 1e-9, `noise-driven RGB drift exceeded 1e-9: ${noiseRgbErr}`);
 
-console.log(`plan=0.5.0 rgb_err=${maxRgbErr.toExponential(2)} peak_quarks=${peakQuarks} nucleations=${spawnedPairs} noise_pairs=${noisePairs} noise_rgb_err=${noiseRgbErr.toExponential(2)} min_player_gap=${minPlayerGap.toFixed(1)} pair_mom_err=${maxPairMomErr.toExponential(2)} status=ok`);
+// Ring-nebula mode: cooled quarks seek same-color nebulae, ride the rotating ring, and condense there
+flux.ringMode = 1;
+world.reset(2400, 1600);
+flux.reset(2400, 1600);
+world.onAnnihilate = flux.onAnnihilate;
+world.onDust = flux.onExhaust;
+engine.onExhaust = flux.onExhaust;
+world.playerIdx = world.spawn(1200, 800, 0, 0, 50, 40, 30, world.SYM_PLUS, 0);
+engine.reset(world);
+engine.charge = 0;
+engine.burnRate = 3.5;
+world.spawn(360, 340, 65, 0, 22, 18, 12, world.SYM_PLUS);
+world.spawn(450, 340, -65, 0, 20, 22, 14, world.SYM_MINUS);
+world.spawn(1950, 360, 55, 10, 14, 24, 22, world.SYM_UP);
+world.spawn(2040, 375, -55, -10, 18, 20, 24, world.SYM_DOWN);
+
+let ringPairs = 0;
+let maxRingParts = 0;
+flux.onPairSpawn = (i1, i2) => {
+	ringPairs++;
+	assert(world.OPPOSITE[world.sym[i1]] === world.sym[i2], 'ring twins must be opposite symbols');
+};
+const ringInitRgb = universeRgb();
+let ringRgbErr = 0;
+for (let s = 0; s < 3000; s++) {
+	engine.step(world, DT);
+	world.step(DT);
+	flux.step(world, DT);
+	let ringParts = 0;
+	for (let q = 0; q < flux.MAX_QUARKS; q++) {
+		if (flux.qalive[q] && flux.qState[q] === 3) ringParts++;
+	}
+	if (ringParts > maxRingParts) maxRingParts = ringParts;
+	if ((s & 63) === 63 || s === 2999) {
+		const cur = universeRgb();
+		ringRgbErr = Math.max(
+			ringRgbErr,
+			Math.abs(cur.r - ringInitRgb.r),
+			Math.abs(cur.g - ringInitRgb.g),
+			Math.abs(cur.b - ringInitRgb.b)
+		);
+	}
+}
+assert(ringPairs >= 1, `ring mode must condense pairs from captured quarks, got ${ringPairs}`);
+assert(maxRingParts >= 3, `ring mode must hold quarks as ring particles, got peak ${maxRingParts}`);
+assert(ringRgbErr < 1e-9, `ring-mode RGB drift exceeded 1e-9: ${ringRgbErr}`);
+flux.ringMode = 0;
+
+console.log(`plan=0.5.0 rgb_err=${maxRgbErr.toExponential(2)} peak_quarks=${peakQuarks} nucleations=${spawnedPairs} noise_pairs=${noisePairs} noise_rgb_err=${noiseRgbErr.toExponential(2)} min_player_gap=${minPlayerGap.toFixed(1)} pair_mom_err=${maxPairMomErr.toExponential(2)} ring_pairs=${ringPairs} ring_parts=${maxRingParts} ring_rgb_err=${ringRgbErr.toExponential(2)} status=ok`);

@@ -31,11 +31,12 @@ const rangeIds = new Set(['ui_set_noise', 'ui_set_nuc', 'ui_set_gen', 'ui_set_um
 const allIds = [
 	'ui_settings', 'ui_copy',
 	'ui_set_noise', 'ui_set_noise_val', 'ui_set_nuc', 'ui_set_nuc_val',
-	'ui_set_gen', 'ui_set_gen_val', 'ui_set_umax', 'ui_set_umax_val'
+	'ui_set_gen', 'ui_set_gen_val', 'ui_set_umax', 'ui_set_umax_val',
+	'ui_set_ring'
 ];
 for (const id of allIds) {
-	const tag = rangeIds.has(id) ? 'INPUT' : id === 'ui_copy' ? 'BUTTON' : 'SPAN';
-	const type = rangeIds.has(id) ? 'range' : id === 'ui_copy' ? 'button' : '';
+	const tag = rangeIds.has(id) || id === 'ui_set_ring' ? 'INPUT' : id === 'ui_copy' ? 'BUTTON' : 'SPAN';
+	const type = rangeIds.has(id) ? 'range' : id === 'ui_set_ring' ? 'checkbox' : id === 'ui_copy' ? 'button' : '';
 	domMap.set(id, makeNode(id, tag, type));
 }
 
@@ -79,8 +80,19 @@ for (const ev of ['mousedown', 'dblclick', 'wheel', 'contextmenu']) {
 	assert(bag.stopped, `expected #ui_settings to stopPropagation on ${ev}`);
 }
 
-// 4. Copy payload is a parseable one-liner of every tunable
+// 4. Ring-mode checkbox writes through to flux and blurs so flight keys stay live
+const ringEl = domMap.get('ui_set_ring');
+assert(ringEl.checked === false && flux.ringMode === 0, 'ring checkbox must init from flux.ringMode');
+ringEl.checked = true;
+ringEl.emit('change');
+assert(flux.ringMode === 1, 'checking ring must enable ringMode');
+assert(ringEl.blurred, 'ring change must blur so flight keys stay live');
+ringEl.checked = false;
+ringEl.emit('change');
+assert(flux.ringMode === 0, 'unchecking ring must disable ringMode');
+
+// 5. Copy payload is a parseable one-liner of every tunable
 const text = settings.paramsText();
-assert(text === 'noise=0.020 nucMass=14 genEff=0.25 uMax=420', `payload: ${text}`);
+assert(text === 'noise=0.020 nucMass=14 genEff=0.25 uMax=420 ring=0', `payload: ${text}`);
 
 console.log(`plan=0.5.0 payload=${text} status=ok`);

@@ -278,6 +278,15 @@ function drawLetterB(ctx, x, y, r) {
 
 const GLYPHS = [null, drawPlus, drawMinus, drawUp, drawDown];
 const COLOR_GLYPHS = [drawLetterR, drawLetterG, drawLetterB];
+// Indexed by hueSector() + 1, matching world.HUE_SECTOR_SYM: inert (slot 0) draws nothing
+const HUE_GLYPHS = [null, drawPlus, drawUp, drawMinus, drawDown];
+
+function circleGlyph(w, i, x, y) {
+	const zone = w.zoneAt(x, y);
+	if (zone === w.ZONE_B) return COLOR_GLYPHS[w.dominantChannel(w.r[i], w.g[i], w.b[i])];
+	if (zone === w.ZONE_C) return HUE_GLYPHS[w.hueSector(w.r[i], w.g[i], w.b[i]) + 1];
+	return GLYPHS[w.sym[i]];
+}
 
 const render = {
 	canvas: null,
@@ -560,8 +569,7 @@ function drawCircle(ctx, w, i, eng) {
 		}
 	}
 
-	const zone = w.zoneAt(x, y);
-	const glyph = zone === w.ZONE_C ? null : zone === w.ZONE_B ? COLOR_GLYPHS[w.dominantChannel(w.r[i], w.g[i], w.b[i])] : GLYPHS[w.sym[i]];
+	const glyph = circleGlyph(w, i, x, y);
 	if (!glyph || rad < 3.5) return;
 	ctx.strokeStyle = glyphDark[i] ? INK_DARK : INK_LIGHT;
 	ctx.lineWidth = Math.max(1.6, rad * 0.12);
@@ -709,8 +717,7 @@ function drawHitSet(ctx, w, hits, shipRad, horizon, priAlpha, secAlpha) {
 		ctx.fill();
 
 		if (k !== 0) continue;
-		const zone = w.zoneAt(tx, ty);
-		const glyph = zone === w.ZONE_C ? null : zone === w.ZONE_B ? COLOR_GLYPHS[w.dominantChannel(w.r[targ], w.g[targ], w.b[targ])] : GLYPHS[w.sym[targ]];
+		const glyph = circleGlyph(w, targ, tx, ty);
 		if (glyph && tr >= 5) {
 			ctx.lineWidth = Math.max(1.4, tr * 0.1);
 			glyph(ctx, tx, ty, tr);

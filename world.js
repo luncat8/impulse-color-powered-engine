@@ -14,6 +14,10 @@ const SYM_BLUE = 6;
 const OPPOSITE = Int8Array.of(-1, 2, 1, 4, 3, 6, 5);
 // Left-half color regime: dominant channel picks the symbol, G is neutral
 const COLOR_SYM = Uint8Array.of(SYM_RED, SYM_NONE, SYM_BLUE);
+// Zone C hue wheel: four 90° sectors centered on the R/G/C/M primaries carry the zone-A symbol set,
+// so complementary hues (R↔C, G↔M) land on opposite glyphs and the drawn symbol predicts the reaction.
+// Indexed by hueSector() + 1: slot 0 is the inert (low-saturation) SYM_NONE
+const HUE_SECTOR_SYM = Uint8Array.of(SYM_NONE, SYM_PLUS, SYM_UP, SYM_MINUS, SYM_DOWN);
 
 const ZONE_A = 0;
 const ZONE_B = 1;
@@ -43,7 +47,7 @@ const world = {
 	SYM_RED,
 	SYM_BLUE,
 	OPPOSITE,
-	ZONE_A, ZONE_B, ZONE_C, REL_INERT, REL_OPPOSITE, REL_OWN, REL_FIRST, REL_SECOND, REL_NEUTRAL, HUE_SAT_MIN,
+	ZONE_A, ZONE_B, ZONE_C, REL_INERT, REL_OPPOSITE, REL_OWN, REL_FIRST, REL_SECOND, REL_NEUTRAL, HUE_SAT_MIN, HUE_SECTOR_SYM,
 	MIN_MASS,
 	RAD_SCALE,
 	arenaW: 2400,
@@ -69,7 +73,7 @@ const world = {
 	clampInsideArena,
 	dominantChannel,
 	inColorHalf,
-	zoneAt, hueZoneRadius, colorHue, relationFor, firstWins,
+	zoneAt, hueZoneRadius, colorHue, hueSector, relationFor, firstWins,
 	symFor,
 	symOf,
 	step: stepWorld
@@ -105,16 +109,21 @@ function colorHue(r, g, b) {
 	return h * 60;
 }
 
+// Sector index 0..3 for hues within ±45° of the R/G/C/M primaries, -1 for inert (low-saturation) colors
+function hueSector(r, g, b) {
+	const h = colorHue(r, g, b);
+	return h < 0 ? -1 : ((h + 45) % 360) / 90 | 0;
+}
+
 function relationFor(r1, g1, b1, sym1, r2, g2, b2, sym2, x, y) {
 	if (world.isDepleted(x, y)) return REL_NEUTRAL;
 	const zone = zoneAt(x, y);
 	if (zone === ZONE_C) {
-		const h1 = colorHue(r1, g1, b1);
-		const h2 = colorHue(r2, g2, b2);
-		if (h1 < 0 || h2 < 0) return REL_INERT;
-		const diff = Math.abs(h1 - h2);
-		const angle = Math.min(diff, 360 - diff);
-		return angle > 120 ? REL_OPPOSITE : angle > 45 ? REL_NEUTRAL : REL_OWN;
+		const s1 = hueSector(r1, g1, b1);
+		const s2 = hueSector(r2, g2, b2);
+		if (s1 < 0 || s2 < 0) return REL_INERT;
+		const d = (s1 - s2 + 4) % 4;
+		return d === 0 ? REL_OWN : d === 2 ? REL_OPPOSITE : REL_NEUTRAL;
 	}
 	const a = zone === ZONE_B ? COLOR_SYM[dominantChannel(r1, g1, b1)] : sym1;
 	const b = zone === ZONE_B ? COLOR_SYM[dominantChannel(r2, g2, b2)] : sym2;
@@ -135,12 +144,14 @@ function firstWins(rel, firstMass, secondMass, firstPlayer, secondPlayer) {
 	return firstMass >= secondMass;
 }
 
-function symFor(r, g, b, sym, x) {
-	return inColorHalf(x) ? COLOR_SYM[dominantChannel(r, g, b)] : sym;
+function symFor(r, g, b, sym, x, y) {
+	const zone = zoneAt(x, y);
+	if (zone === ZONE_C) return HUE_SECTOR_SYM[hueSector(r, g, b) + 1];
+	return zone === ZONE_B ? COLOR_SYM[dominantChannel(r, g, b)] : sym;
 }
 
-function symOf(i, x) {
-	return symFor(world.r[i], world.g[i], world.b[i], world.sym[i], x);
+function symOf(i, x, y) {
+	return symFor(world.r[i], world.g[i], world.b[i], world.sym[i], x, y);
 }
 
 function resetWorld(w = 2400, h = 1600) {

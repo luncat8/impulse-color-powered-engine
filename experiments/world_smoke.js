@@ -92,7 +92,7 @@ const eatG = world.spawn(530, 1000, -30, 0, 2, 14, 2, world.SYM_PLUS, 1);
 for (let s = 0; s < 360; s++) world.step(DT);
 assert(world.alive[eatR] === 1 && world.alive[eatG] === 0, 'G-dominant circle must be neutral prey in the color half');
 assert(Math.abs(world.mass[eatR] - 26) < 1e-9, `G absorption mass error: ${world.mass[eatR]}`);
-assert(world.symOf(eatR, 400) === world.SYM_NONE && world.symOf(eatR, 1600) === world.SYM_MINUS, 'symbol must follow dominant color only in the left half');
+assert(world.symOf(eatR, 400, 1000) === world.SYM_NONE && world.symOf(eatR, 1500, 1000) === world.SYM_MINUS, 'symbol must follow dominant color only in the left half');
 
 // 5. 40-body stress run preserves global RGB budget (circles + annihilated + dust)
 world.reset(2400, 1600);

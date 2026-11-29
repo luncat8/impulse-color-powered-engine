@@ -25,12 +25,33 @@ const rgb = h => {
 	if (x < 5) return [v, 0, 1];
 	return [1, 0, v];
 };
-assert.equal(rel(rgb(0), rgb(45)), w.REL_OWN);
+// Four 90° hue sectors centered on R/G/C/M primaries; the sector symbol is drawn and decides the rule
+assert.equal(rel(rgb(0), rgb(44)), w.REL_OWN);
 assert.equal(rel(rgb(0), rgb(46)), w.REL_NEUTRAL);
-assert.equal(rel(rgb(0), rgb(120)), w.REL_NEUTRAL);
-assert.equal(rel(rgb(0), rgb(121)), w.REL_OPPOSITE);
-assert.equal(rel(rgb(350), rgb(10)), w.REL_OWN);
+assert.equal(rel(rgb(0), rgb(130)), w.REL_NEUTRAL);
+assert.equal(rel(rgb(0), rgb(136)), w.REL_OPPOSITE);
+assert.equal(rel(rgb(0), rgb(180)), w.REL_OPPOSITE);
+assert.equal(rel(rgb(90), rgb(270)), w.REL_OPPOSITE);
+assert.equal(rel(rgb(350), rgb(10)), w.REL_OWN, 'sector wheel wraps so near-red hues stay own');
 assert.equal(rel([1, 0.9, 0.9], rgb(180)), w.REL_INERT);
+// Displayed symbol must equal the sector that decides the relation, for every hue pair
+assert.equal(w.symFor(...rgb(0), w.SYM_MINUS, cX, cY), w.SYM_PLUS);
+assert.equal(w.symFor(...rgb(180), w.SYM_PLUS, cX, cY), w.SYM_MINUS);
+assert.equal(w.symFor(...rgb(90), w.SYM_PLUS, cX, cY), w.SYM_UP);
+assert.equal(w.symFor(...rgb(270), w.SYM_PLUS, cX, cY), w.SYM_DOWN);
+assert.equal(w.symFor(...[1, 0.9, 0.9], w.SYM_PLUS, cX, cY), w.SYM_NONE);
+const shownRel = (a, b) => {
+	const sa = w.symFor(...a, w.SYM_PLUS, cX, cY);
+	const sb = w.symFor(...b, w.SYM_MINUS, cX, cY);
+	if (w.OPPOSITE[sa] === sb) return w.REL_OPPOSITE;
+	if (sa === sb && sa !== w.SYM_NONE) return w.REL_OWN;
+	return w.REL_NEUTRAL;
+};
+for (let ha = 0; ha < 360; ha += 5) {
+	for (let hb = 0; hb < 360; hb += 5) {
+		assert.equal(rel(rgb(ha), rgb(hb)), shownRel(rgb(ha), rgb(hb)), `glyph lies about ${ha}/${hb}`);
+	}
+}
 assert.equal(rel([8, 2, 3], [1, 2, 9], 400), w.REL_OPPOSITE);
 assert.equal(rel([8, 2, 3], [1, 9, 2], 400), w.REL_FIRST);
 assert.equal(rel([2, 8, 3], [1, 9, 2], 400), w.REL_NEUTRAL);

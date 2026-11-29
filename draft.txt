@@ -114,10 +114,23 @@ make generator less efficient (burn 2x more for same charge). burn to quarks.
 
 make engine more power (8x speed), keep efficiency 
 
+more Δv at same charge cost and more power of engine
+
 ## settings
 
 game speed slider
 
 add settings gui panel to adjust these parameters and ⧉ button to copy to clipboard so i can paste parameters to chat
 
+# TODO
 
+
+magnetic engine - use charge to pull or push nebulas according to color diff.
+
+## tech tree:
+
+generator efficacy, propulsion power and charge to speed efficiency, magnetic engine, shield partially protection from depletion-zone.
+cost charge and time.
+slow motion while tree opened
+you may get science implementation idea from https://github.com/luncat8/gravity-trajectory
+but without predefined levels

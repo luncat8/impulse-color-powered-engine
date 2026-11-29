@@ -19,7 +19,6 @@ function worldRGB() {
 function fluxHeld() {
 	let held = 0;
 	for (let i = 0; i < flux.MAX_QUARKS; i++) held += flux.qr[i] + flux.qg[i] + flux.qb[i];
-	for (let c = 0; c < flux.gR.length; c++) held += flux.gR[c] + flux.gG[c] + flux.gB[c];
 	for (let k = 0; k < flux.np; k++) held += flux.pmr[k] + flux.pmg[k] + flux.pmb[k];
 	return held;
 }
@@ -120,7 +119,7 @@ for (let s = 0; s < 1800 && twinSymA < 0; s++) {
 assert(twinSymA > 0, 'no twin pair condensed from clear-space injection');
 assert(twinErr < 1e-9, `twin halves not exact: err=${twinErr}`);
 
-// 3. Clearance: steady injection under a large circle condenses only beyond the decrement core
+// 3. Clearance: steady annihilation bursts under a large circle condense only beyond the decrement core
 world.reset(1600, 1200);
 flux.reset(world, 0xD00DAA);
 clearNebulae();
@@ -132,7 +131,7 @@ const coreR = shadowSpan * (1 - Math.sqrt(flux.SHADOW_BASE / shadowStr)) + 10;
 let checked = 0;
 for (let s = 0; s < 1800; s++) {
 	const npPre = flux.np;
-	flux.onExhaust(900, 700, 0.5, 0.4, 0.3);
+	if (s % 6 === 0) flux.onAnnihilate(900, 700, Math.cos(s), Math.sin(s), 0, 0, 1.5, 1.2, 0.9);
 	world.step(DT);
 	flux.step(world, DT);
 	for (let k = npPre; k < flux.np; k++) {

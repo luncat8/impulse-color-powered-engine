@@ -76,18 +76,41 @@ parts of map has different rules:
 
 think about good zone placement rules if found better - ask.
 
-zone A: base rule: + - tri
+#### zone A:
 
-zone B: suggested left part of map
+base rule: + - tri
+
+#### zone B:
+
+suggested left part of map
  instead of + - tri, there are R B G. so behavior changes as long as dominant color changed.
 - R-B opposite, G is neutral
 
-zone C: suggested half circle near some border
+#### zone C:
+
+suggested half circle near some border
  same as B but
 - >120 deg abs hue difference is opposite, else >45 deg neutral else own. low saturation is inert: no reaction
+in this zone (mode) symbols should correspond to actual behavior according to calculated color difference
 
-depletion zone D:border is low quark field area, slowly adjust shape
+#### depletion zone D:
+
+border is low quark field area, slowly adjust shape
 biggest win, constant burn of all circles to quarks
+
+#### new game mode zone E (editable ship) - circle's sectors by color
+
+in this mode user can choose color schema:
+- full mix (default)
+- concentric - choose sequence r, g, b
+- mix or chosen color in center and r, g, b in sectors on the rim (thick border)
+
+can adjust and reorder with schema editor
+
+example : player set back sector to be red and nose to be blue then if he hit something with nose it is same as he hit with this color.
+
+properly calculate collisions per color, no need to be 100% precise, do fast
+
 
 
 #### deferred
@@ -134,3 +157,6 @@ cost charge and time.
 slow motion while tree opened
 you may get science implementation idea from https://github.com/luncat8/gravity-trajectory
 but without predefined levels
+
+task is to see science idea, but not to port whole gameplay and design.
+so mark good as additional deferred proposed plans, pay attention on magnetic engine and  tech tree as next step and related item, as for example of shield

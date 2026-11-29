@@ -1,5 +1,5 @@
 // owns: arena geometry, circle SoA pool, inertial motion, symbol polarity, continuous overlap collisions
-// edit for: circle physics, wall bounce, absorption and annihilation rules
+// edit for: circle physics, wall bounce, absorption and annihilation rules, left-half color symbol regime
 
 const MAX_CIRCLES = 256;
 const SYM_NONE = 0;
@@ -7,9 +7,13 @@ const SYM_PLUS = 1;
 const SYM_MINUS = 2;
 const SYM_UP = 3;
 const SYM_DOWN = 4;
+const SYM_RED = 5;
+const SYM_BLUE = 6;
 
 // -1 at index 0 guarantees two SYM_NONE circles never match as opposites
-const OPPOSITE = Int8Array.of(-1, 2, 1, 4, 3);
+const OPPOSITE = Int8Array.of(-1, 2, 1, 4, 3, 6, 5);
+// Left-half color regime: dominant channel picks the symbol, G is neutral
+const COLOR_SYM = Uint8Array.of(SYM_RED, SYM_NONE, SYM_BLUE);
 
 const MIN_MASS = 0.05;
 const RAD_SCALE = 4.2;
@@ -25,6 +29,8 @@ const world = {
 	SYM_MINUS,
 	SYM_UP,
 	SYM_DOWN,
+	SYM_RED,
+	SYM_BLUE,
 	OPPOSITE,
 	MIN_MASS,
 	RAD_SCALE,
@@ -48,8 +54,28 @@ const world = {
 	spawn: spawnCircle,
 	syncCircle,
 	clampInsideArena,
+	dominantChannel,
+	inColorHalf,
+	symFor,
+	symOf,
 	step: stepWorld
 };
+
+function dominantChannel(r, g, b) {
+	return r >= g && r >= b ? 0 : g >= b ? 1 : 2;
+}
+
+function inColorHalf(x) {
+	return x < world.arenaW * 0.5;
+}
+
+function symFor(r, g, b, sym, x) {
+	return inColorHalf(x) ? COLOR_SYM[dominantChannel(r, g, b)] : sym;
+}
+
+function symOf(i, x) {
+	return symFor(world.r[i], world.g[i], world.b[i], world.sym[i], x);
+}
 
 function resetWorld(w = 2400, h = 1600) {
 	world.arenaW = w;
@@ -134,9 +160,7 @@ function bounceWalls(i) {
 	}
 }
 
-function pickAbsorbWinner(i, j) {
-	const si = world.sym[i];
-	const sj = world.sym[j];
+function pickAbsorbWinner(i, j, si, sj) {
 	if (si === sj && si !== SYM_NONE) {
 		if (i === world.playerIdx) return i;
 		if (j === world.playerIdx) return j;
@@ -148,8 +172,8 @@ function pickAbsorbWinner(i, j) {
 	return world.mass[i] >= world.mass[j] ? i : j;
 }
 
-function resolveAbsorption(i, j, pen, dt) {
-	const win = pickAbsorbWinner(i, j);
+function resolveAbsorption(i, j, si, sj, pen, dt) {
+	const win = pickAbsorbWinner(i, j, si, sj);
 	const lose = win === i ? j : i;
 	const mLose = world.mass[lose];
 	const mWin = world.mass[win];
@@ -254,10 +278,14 @@ function stepWorld(dt) {
 			const nx = d > 1e-6 ? dx / d : 1;
 			const ny = d > 1e-6 ? dy / d : 0;
 			const pen = rSum - d;
-			if (OPPOSITE[world.sym[i]] === world.sym[j]) {
+			// The contact point picks the regime so a pair straddling the midline uses one rule set
+			const cx = world.x[i] + nx * (world.rad[i] - pen * 0.5);
+			const si = symOf(i, cx);
+			const sj = symOf(j, cx);
+			if (OPPOSITE[si] === sj) {
 				resolveAnnihilation(i, j, nx, ny, pen, dt);
 			} else {
-				resolveAbsorption(i, j, pen, dt);
+				resolveAbsorption(i, j, si, sj, pen, dt);
 			}
 		}
 	}

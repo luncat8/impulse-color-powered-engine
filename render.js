@@ -37,6 +37,9 @@ const TICK_ENG = '#38e889';
 const INK_DARK = '#090c14';
 const INK_LIGHT = '#f3f7ff';
 const GRID_STEP = 200;
+const COLOR_HALF_TINT = 'rgba(120, 60, 140, 0.05)';
+const MIDLINE_COLOR = 'rgba(170, 130, 220, 0.35)';
+const DASH_MIDLINE = [14, 10];
 const VIEW_SPAN_W = 1600;
 const VIEW_SPAN_H = 1050;
 const ZOOM_MIN = 0.4;
@@ -224,7 +227,43 @@ function drawDown(ctx, x, y, r) {
 	ctx.stroke();
 }
 
+function drawLetterR(ctx, x, y, r) {
+	const s = r * 0.4;
+	ctx.beginPath();
+	ctx.moveTo(x - 0.5 * s, y + s);
+	ctx.lineTo(x - 0.5 * s, y - s);
+	ctx.lineTo(x + 0.1 * s, y - s);
+	ctx.arc(x + 0.1 * s, y - 0.5 * s, 0.5 * s, -HALF_PI, HALF_PI);
+	ctx.lineTo(x - 0.5 * s, y);
+	ctx.moveTo(x, y);
+	ctx.lineTo(x + 0.6 * s, y + s);
+	ctx.stroke();
+}
+
+function drawLetterG(ctx, x, y, r) {
+	const s = r * 0.4;
+	ctx.beginPath();
+	ctx.arc(x, y, s, -0.8, 0, true);
+	ctx.lineTo(x + 0.15 * s, y);
+	ctx.stroke();
+}
+
+function drawLetterB(ctx, x, y, r) {
+	const s = r * 0.4;
+	ctx.beginPath();
+	ctx.moveTo(x - 0.5 * s, y + s);
+	ctx.lineTo(x - 0.5 * s, y - s);
+	ctx.lineTo(x, y - s);
+	ctx.arc(x, y - 0.5 * s, 0.5 * s, -HALF_PI, HALF_PI);
+	ctx.lineTo(x - 0.5 * s, y);
+	ctx.moveTo(x, y);
+	ctx.arc(x + 0.05 * s, y + 0.5 * s, 0.5 * s, -HALF_PI, HALF_PI);
+	ctx.lineTo(x - 0.5 * s, y + s);
+	ctx.stroke();
+}
+
 const GLYPHS = [null, drawPlus, drawMinus, drawUp, drawDown];
+const COLOR_GLYPHS = [drawLetterR, drawLetterG, drawLetterB];
 
 const render = {
 	canvas: null,
@@ -300,6 +339,8 @@ function updateCamera(w) {
 }
 
 function drawArenaGrid(ctx, arenaW, arenaH) {
+	ctx.fillStyle = COLOR_HALF_TINT;
+	ctx.fillRect(0, 0, arenaW * 0.5, arenaH);
 	ctx.strokeStyle = GRID_COLOR;
 	ctx.lineWidth = 1;
 	ctx.beginPath();
@@ -312,6 +353,15 @@ function drawArenaGrid(ctx, arenaW, arenaH) {
 		ctx.lineTo(arenaW, y);
 	}
 	ctx.stroke();
+
+	ctx.strokeStyle = MIDLINE_COLOR;
+	ctx.lineWidth = 2;
+	ctx.setLineDash(DASH_MIDLINE);
+	ctx.beginPath();
+	ctx.moveTo(arenaW * 0.5, 0);
+	ctx.lineTo(arenaW * 0.5, arenaH);
+	ctx.stroke();
+	ctx.setLineDash(DASH_SOLID);
 
 	ctx.strokeStyle = WALL_GLOW;
 	ctx.lineWidth = 6;
@@ -352,7 +402,7 @@ function drawCircle(ctx, w, i, eng) {
 		}
 	}
 
-	const glyph = GLYPHS[w.sym[i]];
+	const glyph = w.inColorHalf(x) ? COLOR_GLYPHS[w.dominantChannel(w.r[i], w.g[i], w.b[i])] : GLYPHS[w.sym[i]];
 	if (!glyph || rad < 3.5) return;
 	ctx.strokeStyle = glyphDark[i] ? INK_DARK : INK_LIGHT;
 	ctx.lineWidth = Math.max(1.6, rad * 0.12);

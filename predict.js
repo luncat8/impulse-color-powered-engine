@@ -176,8 +176,10 @@ function findFirstImpact(shipPath, targPath, rSum) {
 	return -1;
 }
 
-function classifyEncounter(w, symShip, mShip, j) {
-	const sj = w.sym[j];
+// Ship symbol is re-derived at the contact x because the left half keys symbols on dominant color
+function classifyEncounter(w, sr, sg, sb, mShip, j, hx) {
+	const symShip = w.symFor(sr, sg, sb, w.sym[w.playerIdx], hx);
+	const sj = w.symOf(j, hx);
 	if (w.OPPOSITE[symShip] === sj) return HIT_ANNIHILATE;
 	if (sj === symShip || sj === w.SYM_NONE) return HIT_ABSORB;
 	return mShip >= w.mass[j] ? HIT_ABSORB : HIT_DANGER;
@@ -221,7 +223,6 @@ function computePredictions(w, eng) {
 
 	const aw = w.arenaW;
 	const ah = w.arenaH;
-	const symShip = w.sym[p];
 	const mCur = w.mass[p];
 	const rCur = w.rad[p];
 	traceWallPath(curPath, aw, ah, w.x[p], w.y[p], w.vx[p], w.vy[p], rCur, T_HORIZON);
@@ -243,21 +244,25 @@ function computePredictions(w, eng) {
 
 		const tCur = findFirstImpact(curPath, targScratch, rCur + rj);
 		if (tCur >= 0) {
+			const sx = samplePathX(curPath, tCur);
+			const tx = samplePathX(targScratch, tCur);
 			insertHitSorted(
 				curHits, tCur, j,
-				samplePathX(curPath, tCur), samplePathY(curPath, tCur),
-				samplePathX(targScratch, tCur), samplePathY(targScratch, tCur),
-				classifyEncounter(w, symShip, mCur, j)
+				sx, samplePathY(curPath, tCur),
+				tx, samplePathY(targScratch, tCur),
+				classifyEncounter(w, w.r[p], w.g[p], w.b[p], mCur, j, 0.5 * (sx + tx))
 			);
 		}
 		if (!hasLaunch) continue;
 		const tLn = findFirstImpact(launchPath, targScratch, rLaunch + rj);
 		if (tLn >= 0) {
+			const sx = samplePathX(launchPath, tLn);
+			const tx = samplePathX(targScratch, tLn);
 			insertHitSorted(
 				launchHits, tLn, j,
-				samplePathX(launchPath, tLn), samplePathY(launchPath, tLn),
-				samplePathX(targScratch, tLn), samplePathY(targScratch, tLn),
-				classifyEncounter(w, symShip, mLaunch, j)
+				sx, samplePathY(launchPath, tLn),
+				tx, samplePathY(targScratch, tLn),
+				classifyEncounter(w, w.r[p] - pl.rp, w.g[p] - pl.gp, w.b[p] - pl.bp, mLaunch, j, 0.5 * (sx + tx))
 			);
 		}
 	}

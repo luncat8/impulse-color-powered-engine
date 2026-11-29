@@ -288,17 +288,18 @@ function syncGeneratorAndMix(eng) {
 	}
 
 	const bPct = pl.valid ? ((pl.bFrac * 100 + 0.5) | 0) : 0;
-	const uMag = pl.valid ? ((pl.uMag + 0.5) | 0) : 0;
+	const gain = eng.ENGINE_GAIN;
+	const uMag = pl.valid ? ((pl.uMag * gain + 0.5) | 0) : 0;
 	const propChanged = slotChanged(S_PROP_B, bPct);
 	if (slotChanged(S_PROP_UMAG, uMag) || propChanged) {
 		hudDom.propInfo.textContent = 'B ' + bPct + '% · max ' + uMag;
 	}
 
 	const qMp = pl.valid ? ((pl.mp * 10 + 0.5) | 0) : 0;
-	const qUEff = pl.valid ? ((pl.uEff + 0.5) | 0) : 0;
+	const qUSep = pl.valid ? ((pl.uSep + 0.5) | 0) : 0;
 	const shotMChanged = slotChanged(S_SHOT_M, qMp);
-	if (slotChanged(S_SHOT_U, qUEff) || shotMChanged) {
-		hudDom.shotInfo.textContent = 'm ' + formatTenths(qMp) + ' · u ' + qUEff;
+	if (slotChanged(S_SHOT_U, qUSep) || shotMChanged) {
+		hudDom.shotInfo.textContent = 'm ' + formatTenths(qMp) + ' · u ' + qUSep;
 	}
 }
 

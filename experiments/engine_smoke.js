@@ -31,6 +31,11 @@ engine.aimDx = 0.6;
 engine.aimDy = -0.8;
 engine.reqMass = 18;
 engine.reqSpeed = 120;
+engine.updatePlan(world);
+const preM = world.mass[0];
+const preMp = engine.plan.mp;
+const preUEff = engine.plan.uEff;
+const preUSep = engine.plan.uSep;
 const preLaunch = worldTotals();
 const vxBefore = world.vx[0];
 const vyBefore = world.vy[0];
@@ -48,6 +53,14 @@ const propForwardDv = (world.vx[propIdx] - vxBefore) * 0.6 + (world.vy[propIdx] 
 assert(launchRgbErr < 1e-11, `launch RGB drift: ${launchRgbErr}`);
 assert(launchMomErr < 1e-11, `launch momentum drift: ${launchMomErr}`);
 assert(shipForwardDv > 0 && propForwardDv < 0, 'ship and propellant must separate in opposite directions');
+
+// 1b. Engine impulse gain: uSep = uEff * ENGINE_GAIN, ship dv scales by the same factor
+const gainRatio = preUSep / preUEff;
+assert(Math.abs(gainRatio - engine.ENGINE_GAIN) < 1e-9, `uSep/uEff must be ENGINE_GAIN: ${gainRatio}`);
+const plainDv = (preMp / preM) * preUEff;
+const gainedDv = (preMp / preM) * preUSep;
+assert(Math.abs(gainedDv / plainDv - engine.ENGINE_GAIN) < 1e-9, `gained/plain ship dv must be ${engine.ENGINE_GAIN}`);
+assert(Math.abs(shipForwardDv - gainedDv) < 1e-9, `ship dv must equal (mp/M)*uSep: ${shipForwardDv} vs ${gainedDv}`);
 
 // 2. Galilean invariance of reduced-mass shot energy cost dE
 function measureShotEnergy(vx0, vy0) {
@@ -94,9 +107,14 @@ world.playerIdx = world.spawn(1200, 800, 0, 0, 30, 30, 30, world.SYM_PLUS, 0);
 engine.reset(world);
 engine.charge = 0;
 engine.burnRate = 8.0;
-let exR = 0, exG = 0, exB = 0;
-engine.onExhaust = (_x, _y, er, eg, eb) => { exR += er; exG += eg; exB += eb; };
-for (let s = 0; s < 400; s++) engine.step(world, DT);
+let exR = 0, exG = 0, exB = 0, stepExhaust = 0, stepExErr = 0;
+engine.onExhaust = (_x, _y, er, eg, eb) => { exR += er; exG += eg; exB += eb; stepExhaust = er + eg + eb; };
+for (let s = 0; s < 400; s++) {
+	const mBefore = world.mass[0];
+	stepExhaust = 0;
+	engine.step(world, DT);
+	stepExErr = Math.max(stepExErr, Math.abs((mBefore - world.mass[0]) - stepExhaust));
+}
 const massAtFull = world.mass[0];
 const capErr = Math.abs(engine.charge - engine.maxCharge);
 for (let s = 0; s < 60; s++) engine.step(world, DT);
@@ -109,6 +127,7 @@ const genRgbErr = Math.max(
 assert(capErr < 1e-6, `generator failed to reach maxCharge: ${capErr}`);
 assert(idleBurnErr === 0, `generator burned mass after full capacitor: ${idleBurnErr}`);
 assert(genRgbErr < 1e-11, `generator RGB conservation error: ${genRgbErr}`);
+assert(stepExErr < 1e-9, `onExhaust RGB sum must equal mass removed each step: ${stepExErr}`);
 
 // 5. Wall/corner launch preserves non-overlapping separation
 world.reset(2400, 1600);
@@ -165,4 +184,22 @@ const massPreBackslash = world.mass[0];
 controls.onKeyDown({ ...noopEvt, code: 'Backslash', key: '\\' });
 assert(world.mass[0] < massPreBackslash, 'backslash key must launch impulse');
 
-console.log(`plan=0.2.0 launch_rgb_err=${launchRgbErr.toExponential(2)} launch_mom_err=${launchMomErr.toExponential(2)} galilean_err=${galileanErr.toExponential(2)} gen_rgb_err=${genRgbErr.toExponential(2)} frozen_mass=${frozenMass.toFixed(2)} status=ok`);
+// 7. Generator yield: FUEL_YIELD 80000 burns 2x the mass of the 0.2.0 yield for the same charge
+world.reset(2400, 1600);
+world.playerIdx = world.spawn(1200, 800, 0, 0, 30, 30, 30, world.SYM_PLUS, 0);
+engine.reset(world);
+engine.charge = 0;
+engine.burnRate = 4.0;
+const M0 = world.mass[0];
+const R0 = world.r[0];
+const G0 = world.g[0];
+let yieldExhaust = 0;
+engine.onExhaust = (_x, _y, er, eg, eb) => { yieldExhaust += er + eg + eb; };
+for (let s = 0; s < 4000 && engine.charge < engine.maxCharge - 1e-6; s++) engine.step(world, DT);
+const dmFill = M0 - world.mass[0];
+const expectedFill = M0 * engine.CHARGE_PER_G * G0 / (engine.FUEL_YIELD * R0 + engine.CHARGE_PER_G * G0);
+assert(engine.FUEL_YIELD === 80000, `FUEL_YIELD must be 80000 (2x less efficient than 0.2.0's 160000), got ${engine.FUEL_YIELD}`);
+assert(Math.abs(dmFill - expectedFill) < 1e-6, `fill burn ${dmFill} != FUEL_YIELD-derived ${expectedFill}`);
+assert(Math.abs(yieldExhaust - dmFill) < 1e-9, `exhaust RGB sum must equal mass removed: ${yieldExhaust} vs ${dmFill}`);
+
+console.log(`plan=0.5.1 launch_rgb_err=${launchRgbErr.toExponential(2)} launch_mom_err=${launchMomErr.toExponential(2)} galilean_err=${galileanErr.toExponential(2)} gen_rgb_err=${genRgbErr.toExponential(2)} gain=${engine.ENGINE_GAIN} fill_burn=${dmFill.toFixed(3)} frozen_mass=${frozenMass.toFixed(2)} status=ok`);

@@ -251,11 +251,12 @@ function drawPropellantPhantom(ctx, pl) {
 function drawImpulseBar(ctx, x, y, rad, eng, pl) {
 	const dx = eng.aimDx;
 	const dy = eng.aimDy;
+	const gain = eng.ENGINE_GAIN;
 	const startR = rad + 8;
 	const bx = x + dx * startR;
 	const by = y + dy * startR;
-	const reqLen = eng.reqSpeed * BAR_SCALE;
-	const effLen = pl.uEff * BAR_SCALE;
+	const reqLen = eng.reqSpeed * gain * BAR_SCALE;
+	const effLen = pl.uSep * BAR_SCALE;
 
 	ctx.lineCap = 'round';
 	ctx.strokeStyle = BAR_TRACK;
@@ -277,10 +278,10 @@ function drawImpulseBar(ctx, x, y, rad, eng, pl) {
 	}
 
 	if (pl.uMag < eng.reqSpeed - 0.5) {
-		drawBarTick(ctx, bx, by, dx, dy, pl.uMag * BAR_SCALE, TICK_MAG);
+		drawBarTick(ctx, bx, by, dx, dy, pl.uMag * gain * BAR_SCALE, TICK_MAG);
 	}
 	if (pl.uEnergy < eng.reqSpeed - 0.5) {
-		drawBarTick(ctx, bx, by, dx, dy, pl.uEnergy * BAR_SCALE, TICK_ENG);
+		drawBarTick(ctx, bx, by, dx, dy, pl.uEnergy * gain * BAR_SCALE, TICK_ENG);
 	}
 }
 

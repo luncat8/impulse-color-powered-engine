@@ -2,8 +2,9 @@
 // edit for: RGB thermodynamics, propellant mix clamping, energy/speed equations, recoil launch
 
 const CHARGE_PER_G = 30000;
-const FUEL_YIELD = 160000;
+const FUEL_YIELD = 80000;
 const U_MAX = 420;
+const ENGINE_GAIN = 8;
 const MIN_SPEED = 20;
 const MIN_PROP_MASS = 0.5;
 const MIN_SHIP_MASS = 2.0;
@@ -21,6 +22,7 @@ const plan = {
 	uMag: 0,
 	uEnergy: 0,
 	uEff: 0,
+	uSep: 0,
 	dE: 0,
 	radShipNew: 0,
 	radProp: 0,
@@ -38,6 +40,7 @@ const engine = {
 	CHARGE_PER_G,
 	FUEL_YIELD,
 	U_MAX,
+	ENGINE_GAIN,
 	MIN_SPEED,
 	MIN_PROP_MASS,
 	MIN_SHIP_MASS,
@@ -179,6 +182,7 @@ function updatePlan(w) {
 		plan.valid = 0;
 		plan.mp = 0;
 		plan.uEff = 0;
+		plan.uSep = 0;
 		return plan;
 	}
 	const M = w.mass[p];
@@ -187,6 +191,7 @@ function updatePlan(w) {
 		plan.valid = 0;
 		plan.mp = 0;
 		plan.uEff = 0;
+		plan.uSep = 0;
 		return plan;
 	}
 
@@ -208,6 +213,7 @@ function updatePlan(w) {
 		plan.valid = 0;
 		plan.mp = mp;
 		plan.uEff = 0;
+		plan.uSep = 0;
 		return plan;
 	}
 
@@ -216,6 +222,7 @@ function updatePlan(w) {
 	const mu = (mp * mRem) / M;
 	const uEnergy = mu > 0 ? Math.sqrt((2 * engine.charge) / mu) : 0;
 	const uEff = Math.min(engine.reqSpeed, uMag, uEnergy);
+	const uSep = uEff * ENGINE_GAIN;
 	const dE = 0.5 * mu * uEff * uEff;
 
 	const dx = engine.aimDx;
@@ -232,14 +239,15 @@ function updatePlan(w) {
 	plan.uMag = uMag;
 	plan.uEnergy = uEnergy;
 	plan.uEff = uEff;
+	plan.uSep = uSep;
 	plan.dE = dE;
 	plan.radShipNew = radShipNew;
 	plan.radProp = radProp;
 	placeTangentPair(w, w.x[p], w.y[p], dx, dy, mRem, mp, radShipNew, radProp);
-	plan.vxShip = w.vx[p] + (mp / M) * uEff * dx;
-	plan.vyShip = w.vy[p] + (mp / M) * uEff * dy;
-	plan.vxProp = w.vx[p] - (mRem / M) * uEff * dx;
-	plan.vyProp = w.vy[p] - (mRem / M) * uEff * dy;
+	plan.vxShip = w.vx[p] + (mp / M) * uSep * dx;
+	plan.vyShip = w.vy[p] + (mp / M) * uSep * dy;
+	plan.vxProp = w.vx[p] - (mRem / M) * uSep * dx;
+	plan.vyProp = w.vy[p] - (mRem / M) * uSep * dy;
 	return plan;
 }
 

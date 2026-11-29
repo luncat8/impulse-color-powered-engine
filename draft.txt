@@ -67,6 +67,28 @@ if we can't draw metaball field due speed on CPU - plan webGL.
 ensure rings has quarks random located, and rotation is reasonable speed, typically fast when some quarks hit it, because quarks fast movement.
 settings ring to have not a fast speed, probably 10x less then quarks speed that form it. but rotation is 1:1 impulse from quarks.
 
+preserve amount of colors ensure quarks not lost.
+
+
+### dynamic symbols
+
+parts of map has different rules:
+
+think about good zone placement rules if found better - ask.
+
+zone A: base rule: + - tri
+
+zone B: suggested left part of map
+ instead of + - tri, there are R B G. so behavior changes as long as dominant color changed.
+- R-B opposite, G is neutral
+
+zone C: suggested half circle near some border
+ same as B but
+- >120 deg abs hue difference is opposite, else >45 deg neutral else own. low saturation is inert: no reaction
+
+depletion zone D:border is low quark field area, slowly adjust shape
+biggest win, constant burn of all circles to quarks
+
 
 #### deferred
 
@@ -93,6 +115,8 @@ make generator less efficient (burn 2x more for same charge). burn to quarks.
 make engine more power (8x speed), keep efficiency 
 
 ## settings
+
+game speed slider
 
 add settings gui panel to adjust these parameters and ⧉ button to copy to clipboard so i can paste parameters to chat
 

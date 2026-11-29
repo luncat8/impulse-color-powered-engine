@@ -74,7 +74,7 @@ input[type="range"] {
 #ui_mix_r { accent-color: #ff4d5e; }
 #ui_mix_g { accent-color: #38e889; }
 #ui_mix_b { accent-color: #4da6ff; }
-#ui_flux_seek {
+input[type="checkbox"] {
 	margin: 0 5px 0 0;
 	cursor: pointer;
 	accent-color: #6ea2f5;
@@ -165,6 +165,9 @@ button:hover {
 		<div class="row">
 			<span>FLUX</span>
 			<label class="muted"><input id="ui_flux_seek" type="checkbox"> seek nebulae</label>
+		</div>
+		<div class="row">
+			<label class="muted"><input id="ui_flux_rings" type="checkbox" checked> count ring quarks in D</label>
 		</div>
 		<div class="row"><span class="muted">A: symbols · B (purple): R⇄B, G neutral</span></div>
 		<div class="row"><span class="muted">C (teal): hue ≤45° own, &gt;45° neutral, &gt;120° opposite; gray inert</span></div>

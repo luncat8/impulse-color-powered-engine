@@ -1,7 +1,7 @@
 // owns: #ui_panel DOM refs, burn-speed, propellant RGB mix, game speed controls, event isolation, dirty-checked sync
 // edit for: HUD layout bindings, preset ratios, readout formatting
 
-const HUD_SLOTS = 21;
+const HUD_SLOTS = 22;
 const hudCache = new Int32Array(HUD_SLOTS).fill(-999999);
 
 const S_ALIVE = 0;
@@ -25,6 +25,7 @@ const S_SHOT_M = 17;
 const S_SHOT_U = 18;
 const S_SEEK = 19;
 const S_SPEED = 20;
+const S_RING_D = 21;
 const SPEED_MAX = 4;
 
 const hudDom = {
@@ -49,6 +50,7 @@ const hudDom = {
 	preMag: null,
 	preDump: null,
 	seek: null,
+	ringQuarks: null,
 	speed: null,
 	speedVal: null,
 	speedReset: null,
@@ -180,6 +182,11 @@ function onSeekChange(e) {
 	if (hud.fluxRef) hud.fluxRef.seekMode = hudDom.seek.checked;
 }
 
+function onRingQuarksChange(e) {
+	releaseFocus(e);
+	if (hud.fluxRef) hud.fluxRef.countRingQuarks = hudDom.ringQuarks.checked;
+}
+
 function onSpeedInput() {
 	hud.gameSpeed = Number(hudDom.speed.value) * 0.01;
 }
@@ -218,6 +225,7 @@ function initHud(getById, w, eng, fx, onRestart) {
 	hudDom.preMag = getById('ui_pre_mag');
 	hudDom.preDump = getById('ui_pre_dump');
 	hudDom.seek = getById('ui_flux_seek');
+	hudDom.ringQuarks = getById('ui_flux_rings');
 	hudDom.swatch = getById('ui_prop_swatch');
 	hudDom.propInfo = getById('ui_prop_info');
 	hudDom.shotInfo = getById('ui_shot_info');
@@ -249,9 +257,13 @@ function initHud(getById, w, eng, fx, onRestart) {
 	hudDom.speed.addEventListener('change', releaseFocus);
 	hudDom.speedReset.addEventListener('click', onSpeedReset);
 
-	if (hudDom.seek) {
+	if (hudDom.seek && hud.fluxRef) {
 		hudDom.seek.addEventListener('change', onSeekChange);
 		hudDom.seek.checked = !!hud.fluxRef.seekMode;
+	}
+	if (hudDom.ringQuarks && hud.fluxRef) {
+		hudDom.ringQuarks.addEventListener('change', onRingQuarksChange);
+		hudDom.ringQuarks.checked = !!hud.fluxRef.countRingQuarks;
 	}
 
 	syncHud(w, eng);
@@ -362,6 +374,10 @@ function syncHud(w, eng) {
 	if (hudDom.seek && hud.fluxRef) {
 		const seek = hud.fluxRef.seekMode ? 1 : 0;
 		if (slotChanged(S_SEEK, seek)) hudDom.seek.checked = seek === 1;
+	}
+	if (hudDom.ringQuarks && hud.fluxRef) {
+		const rq = hud.fluxRef.countRingQuarks ? 1 : 0;
+		if (slotChanged(S_RING_D, rq)) hudDom.ringQuarks.checked = rq === 1;
 	}
 }
 

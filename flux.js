@@ -124,6 +124,7 @@ let np = 0;
 let fluxRng = 0x51f15e;
 let fluxWorld = null;
 let depletionScanT = 0;
+let appliedCountRings = true;
 
 const flux = {
 	MAX_QUARKS,
@@ -146,8 +147,10 @@ const flux = {
 	BREATHE_RATE,
 	TELEGRAPH_T,
 	DEPLETION_COLS, DEPLETION_ROWS, DEPLETION_THRESHOLD, DEPLETION_BURN, depletionField,
+	depletionValueAt,
 	depletionAt,
 	seekMode: false,
+	countRingQuarks: true,
 	qx, qy, qvx, qvy, qr, qg, qb, qage, qphase, qband, qdockT, qstate, qdom, qneb,
 	nal, nx, ny, nvx, nvy, nang, nspin, nL, nI, nmass, ncount, nr, ng, nb, nphase, ndom,
 	pdx, pdy, pt, pr0, pr1, pmr, pmg, pmb, ppair, psrc,
@@ -178,15 +181,23 @@ function kernel(d, R) {
 	return u * u;
 }
 
-function freeBlob(x, y) {
+function quarkBlob(x, y, ring) {
+	const r2 = QUARK_BLOB_R * QUARK_BLOB_R;
 	let d = 0;
 	for (let i = 0; i < MAX_QUARKS; i++) {
-		if (qstate[i] !== Q_FREE) continue;
+		const st = qstate[i];
+		if (ring ? (st !== Q_RING && st !== Q_DOCK) : st !== Q_FREE) continue;
 		const dx = qx[i] - x;
 		const dy = qy[i] - y;
-		d += (qr[i] + qg[i] + qb[i]) * kernel(Math.sqrt(dx * dx + dy * dy), QUARK_BLOB_R);
+		const d2 = dx * dx + dy * dy;
+		if (d2 >= r2) continue;
+		d += (qr[i] + qg[i] + qb[i]) * kernel(Math.sqrt(d2), QUARK_BLOB_R);
 	}
 	return d;
+}
+
+function freeBlob(x, y) {
+	return quarkBlob(x, y, false);
 }
 
 // Pool exhaustion never drops matter: the payload rides on the nearest live quark
@@ -257,19 +268,23 @@ function densityAt(w, x, y) {
 }
 
 function updateDepletionField(w, blend) {
+	const withRings = !!flux.countRingQuarks;
+	appliedCountRings = withRings;
 	for (let y = 0; y < DEPLETION_ROWS; y++) {
 		const py = w.arenaH * y / (DEPLETION_ROWS - 1);
 		for (let x = 0; x < DEPLETION_COLS; x++) {
 			const px = w.arenaW * x / (DEPLETION_COLS - 1);
 			const i = y * DEPLETION_COLS + x;
 			// Circle shadows are excluded: a circle must not create its own depletion zone.
-			const density = freeBlob(px, py) + nebulaBlob(px, py, -1);
+			const ringD = withRings ? Math.max(quarkBlob(px, py, true), nebulaBlob(px, py, -1)) : 0;
+			const density = quarkBlob(px, py, false) + ringD;
 			depletionField[i] += (density - depletionField[i]) * blend;
 		}
 	}
 }
 
-function depletionAt(w, x, y) {
+function depletionValueAt(w, x, y) {
+	if (!!flux.countRingQuarks !== appliedCountRings) updateDepletionField(w, 1);
 	const gx = Math.max(0, Math.min(DEPLETION_COLS - 1, x / w.arenaW * (DEPLETION_COLS - 1)));
 	const gy = Math.max(0, Math.min(DEPLETION_ROWS - 1, y / w.arenaH * (DEPLETION_ROWS - 1)));
 	const x0 = Math.min(DEPLETION_COLS - 2, Math.floor(gx));
@@ -279,13 +294,17 @@ function depletionAt(w, x, y) {
 	const i = y0 * DEPLETION_COLS + x0;
 	const a = depletionField[i] * (1 - fx) + depletionField[i + 1] * fx;
 	const b = depletionField[i + DEPLETION_COLS] * (1 - fx) + depletionField[i + DEPLETION_COLS + 1] * fx;
-	return a * (1 - fy) + b * fy < DEPLETION_THRESHOLD;
+	return a * (1 - fy) + b * fy;
+}
+
+function depletionAt(w, x, y) {
+	return depletionValueAt(w, x, y) < flux.DEPLETION_THRESHOLD;
 }
 
 function burnDepletedCircles(w, dt) {
 	for (let i = 0; i < w.MAX_CIRCLES; i++) {
 		if (!w.alive[i] || !depletionAt(w, w.x[i], w.y[i])) continue;
-		let amount = Math.min(w.mass[i], DEPLETION_BURN * dt);
+		let amount = Math.min(w.mass[i], flux.DEPLETION_BURN * dt);
 		if (w.mass[i] - amount < w.MIN_MASS) amount = w.mass[i];
 		const f = amount / w.mass[i];
 		const r = w.r[i] * f;
@@ -844,6 +863,10 @@ function stepFlux(w, dt) {
 	nucCd -= dt;
 	updateNebulae(dt);
 	updateQuarks(w, dt);
+	if (!!flux.countRingQuarks !== appliedCountRings) {
+		updateDepletionField(w, 1);
+		depletionScanT = 0;
+	}
 	depletionScanT += dt;
 	if (depletionScanT >= DEPLETION_SCAN) {
 		updateDepletionField(w, 1 - Math.exp(-depletionScanT / DEPLETION_RELAX));
@@ -896,6 +919,13 @@ function seedNebula(w, idx) {
 			qband[i] = frand();
 		}
 		recalcNeb(k);
+		for (let i = 0; i < MAX_QUARKS; i++) {
+			if (qstate[i] !== Q_RING || qneb[i] !== k) continue;
+			const d = ringDist(k, qband[i]);
+			const ang = nang[k] + qphase[i];
+			qx[i] = x + Math.cos(ang) * d;
+			qy[i] = y + Math.sin(ang) * d;
+		}
 		return;
 	}
 }

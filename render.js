@@ -38,8 +38,22 @@ const INK_DARK = '#090c14';
 const INK_LIGHT = '#f3f7ff';
 const GRID_STEP = 200;
 const COLOR_HALF_TINT = 'rgba(120, 60, 140, 0.05)';
+const HUE_ZONE_TINT = 'rgba(48, 166, 180, 0.09)';
 const MIDLINE_COLOR = 'rgba(170, 130, 220, 0.35)';
+const DEPLETION_HEX = '#e89228';
+const DEPLETION_LINE = 'rgba(232, 152, 56, 0.36)';
+const DEPLETION_MARK = 'rgba(232, 152, 56, 0.22)';
+const DEP_COLS = 72;
+const DEP_ROWS = 48;
+const DEP_TICK = 6;
 const DASH_MIDLINE = [14, 10];
+// Oriented so (-dy, dx) always points toward field < threshold (into Zone D)
+const MS_A = Int8Array.of(-1, 0, 1, 1, 2, -1, 2, 2, 3, 0, -1, 1, 3, 0, 3, -1);
+const MS_B = Int8Array.of(-1, 3, 0, 3, 1, -1, 0, 3, 2, 2, -1, 2, 1, 1, 0, -1);
+const depEdgeX = new Float64Array(4);
+const depEdgeY = new Float64Array(4);
+const depSegs = new Float64Array(2048 * 4);
+const depLayer = { canvas: null, ctx: null, sig: NaN };
 const VIEW_SPAN_W = 1600;
 const VIEW_SPAN_H = 1050;
 const ZOOM_MIN = 0.4;
@@ -338,27 +352,148 @@ function updateCamera(w) {
 	render.camY += (ty - render.camY) * 0.14;
 }
 
+function syncDepLayer(w, fl) {
+	fl.depletionValueAt(w, 0, 0);
+	const f = fl.depletionField;
+	const thresh = fl.DEPLETION_THRESHOLD;
+	let sig = w.arenaW * 31 + w.arenaH * 17 + thresh * 997;
+	for (let i = 0; i < f.length; i++) sig = sig * 1.0003 + f[i] * (i + 1);
+	if (!depLayer.canvas) {
+		depLayer.canvas = document.createElement('canvas');
+		depLayer.canvas.width = DEP_COLS;
+		depLayer.canvas.height = DEP_ROWS;
+		depLayer.ctx = depLayer.canvas.getContext('2d');
+	}
+	if (sig === depLayer.sig) return;
+	depLayer.sig = sig;
+	const c = depLayer.ctx;
+	c.clearRect(0, 0, DEP_COLS, DEP_ROWS);
+	if (thresh <= 0) return;
+	c.fillStyle = DEPLETION_HEX;
+	for (let y = 0; y < DEP_ROWS; y++) {
+		const wy = (y + 0.5) / DEP_ROWS * w.arenaH;
+		for (let x = 0; x < DEP_COLS; x++) {
+			const val = fl.depletionValueAt(w, (x + 0.5) / DEP_COLS * w.arenaW, wy);
+			if (val >= thresh) continue;
+			c.globalAlpha = 0.045 + 0.075 * (1 - Math.max(0, val) / thresh);
+			c.fillRect(x, y, 1, 1);
+		}
+	}
+	c.globalAlpha = 1;
+}
+
+function pushDepSeg(n, ea, eb) {
+	const o = n * 4;
+	depSegs[o] = depEdgeX[ea];
+	depSegs[o + 1] = depEdgeY[ea];
+	depSegs[o + 2] = depEdgeX[eb];
+	depSegs[o + 3] = depEdgeY[eb];
+	return n + 1;
+}
+
+function collectDepletionSegs(w, fl) {
+	const cols = fl.DEPLETION_COLS;
+	const rows = fl.DEPLETION_ROWS;
+	const f = fl.depletionField;
+	const thresh = fl.DEPLETION_THRESHOLD;
+	const cw = w.arenaW / (cols - 1);
+	const ch = w.arenaH / (rows - 1);
+	let n = 0;
+	for (let gy = 0; gy < rows - 1; gy++) {
+		const y0 = gy * ch;
+		const y1 = y0 + ch;
+		for (let gx = 0; gx < cols - 1; gx++) {
+			const i = gy * cols + gx;
+			const v00 = f[i];
+			const v10 = f[i + 1];
+			const v01 = f[i + cols];
+			const v11 = f[i + cols + 1];
+			const mask = (v00 < thresh ? 1 : 0) | (v10 < thresh ? 2 : 0) | (v11 < thresh ? 4 : 0) | (v01 < thresh ? 8 : 0);
+			if (mask === 0 || mask === 15) continue;
+			const x0 = gx * cw;
+			const x1 = x0 + cw;
+			depEdgeX[0] = v10 !== v00 ? x0 + cw * (thresh - v00) / (v10 - v00) : x0;
+			depEdgeY[0] = y0;
+			depEdgeX[1] = x1;
+			depEdgeY[1] = v11 !== v10 ? y0 + ch * (thresh - v10) / (v11 - v10) : y0;
+			depEdgeX[2] = v11 !== v01 ? x0 + cw * (thresh - v01) / (v11 - v01) : x0;
+			depEdgeY[2] = y1;
+			depEdgeX[3] = x0;
+			depEdgeY[3] = v01 !== v00 ? y0 + ch * (thresh - v00) / (v01 - v00) : y0;
+			if (mask === 5) {
+				const dCenter = (v00 + v10 + v01 + v11) * 0.25 < thresh;
+				n = pushDepSeg(n, 0, dCenter ? 1 : 3);
+				n = pushDepSeg(n, 2, dCenter ? 3 : 1);
+				continue;
+			}
+			if (mask === 10) {
+				const dCenter = (v00 + v10 + v01 + v11) * 0.25 < thresh;
+				n = pushDepSeg(n, dCenter ? 3 : 1, 0);
+				n = pushDepSeg(n, dCenter ? 1 : 3, 2);
+				continue;
+			}
+			n = pushDepSeg(n, MS_A[mask], MS_B[mask]);
+		}
+	}
+	return n;
+}
+
+function drawDepletionMarks(ctx, w, fl) {
+	const segCount = collectDepletionSegs(w, fl);
+	if (segCount > 0) {
+		ctx.strokeStyle = DEPLETION_LINE;
+		ctx.lineWidth = 1.6;
+		ctx.setLineDash(DASH_MIDLINE);
+		ctx.beginPath();
+		for (let k = 0; k < segCount; k++) {
+			const o = k * 4;
+			ctx.moveTo(depSegs[o], depSegs[o + 1]);
+			ctx.lineTo(depSegs[o + 2], depSegs[o + 3]);
+		}
+		ctx.stroke();
+		ctx.setLineDash(DASH_SOLID);
+	}
+	ctx.strokeStyle = DEPLETION_MARK;
+	ctx.lineWidth = 1.2;
+	ctx.beginPath();
+	for (let k = 0; k < segCount; k++) {
+		const o = k * 4;
+		const ax = depSegs[o];
+		const ay = depSegs[o + 1];
+		const dx = depSegs[o + 2] - ax;
+		const dy = depSegs[o + 3] - ay;
+		const len = Math.hypot(dx, dy);
+		if (len < 16) continue;
+		const mx = ax + dx * 0.5;
+		const my = ay + dy * 0.5;
+		ctx.moveTo(mx, my);
+		ctx.lineTo(mx - dy / len * DEP_TICK, my + dx / len * DEP_TICK);
+	}
+	for (let y = GRID_STEP; y < w.arenaH; y += GRID_STEP) {
+		for (let x = GRID_STEP; x < w.arenaW; x += GRID_STEP) {
+			if (!fl.depletionAt(w, x, y)) continue;
+			ctx.moveTo(x - 3.5, y - 3.5);
+			ctx.lineTo(x + 3.5, y + 3.5);
+			ctx.moveTo(x + 3.5, y - 3.5);
+			ctx.lineTo(x - 3.5, y + 3.5);
+		}
+	}
+	ctx.stroke();
+}
+
 function drawArenaGrid(ctx, w, fl) {
 	const arenaW = w.arenaW;
 	const arenaH = w.arenaH;
 	ctx.fillStyle = COLOR_HALF_TINT;
 	ctx.fillRect(0, 0, arenaW * 0.5, arenaH);
-	ctx.fillStyle = 'rgba(48, 166, 180, 0.09)';
+	ctx.fillStyle = HUE_ZONE_TINT;
 	ctx.beginPath();
 	ctx.arc(arenaW, arenaH * 0.5, w.hueZoneRadius(), HALF_PI, HALF_PI * 3);
 	ctx.closePath();
 	ctx.fill();
 	if (fl) {
-		const cols = 48;
-		const rows = 32;
-		const cw = arenaW / cols;
-		const ch = arenaH / rows;
-		ctx.fillStyle = 'rgba(210, 105, 65, 0.07)';
-		for (let y = 0; y < rows; y++) {
-			for (let x = 0; x < cols; x++) {
-				if (fl.depletionAt(w, (x + 0.5) * cw, (y + 0.5) * ch)) ctx.fillRect(x * cw, y * ch, cw, ch);
-			}
-		}
+		syncDepLayer(w, fl);
+		ctx.drawImage(depLayer.canvas, 0, 0, arenaW, arenaH);
 	}
 	ctx.strokeStyle = GRID_COLOR;
 	ctx.lineWidth = 1;
@@ -384,6 +519,7 @@ function drawArenaGrid(ctx, w, fl) {
 	ctx.arc(arenaW, arenaH * 0.5, w.hueZoneRadius(), HALF_PI, HALF_PI * 3);
 	ctx.stroke();
 	ctx.setLineDash(DASH_SOLID);
+	if (fl) drawDepletionMarks(ctx, w, fl);
 
 	ctx.strokeStyle = WALL_GLOW;
 	ctx.lineWidth = 6;

@@ -226,7 +226,6 @@ function bounceWalls(i) {
 	}
 }
 
-
 function resolveAbsorption(i, j, rel, pen, dt) {
 	const win = firstWins(rel, world.mass[i], world.mass[j], i === world.playerIdx, j === world.playerIdx) ? i : j;
 	const lose = win === i ? j : i;

@@ -65,7 +65,7 @@ getObj().data().action()
 	predict.js — owns wall-bounced trajectories and swept circle intersections.
 	flux.js — owns quarks, density and depletion fields, depletion burn, nebula rings, homing, delayed pair nucleation.
 	render.js — owns canvas 2D camera, circles, telegraphs, trajectories, flux visuals.
-	hud.js — owns #ui_panel burn-speed, propellant RGB mix, game speed, and flux seek checkbox DOM controls.
+	hud.js — owns #ui_panel burn-speed, propellant RGB mix, game speed, and flux seek/ring-quark checkboxes.
 	settings.js — owns #set_panel tunable registry, clipboard token export, reset-to-defaults.
 - new code goes to its owner, never appended "because the file is already there". no owner exists -> new file + header + map entry.
 - Keep files under ~600 lines where practical. Go beyond that only with a reason
@@ -136,7 +136,7 @@ getObj().data().action()
 
 ## current workstream
 
-Active next: `gui.2.0-plan.md` (settings panel + ⧉ export; flux tunables `flux.THRESH`, `flux.CAPTURE_DELAY_MAX`, `flux.SPIN_RIM_SPEED` already exposed on their owners). Deferred with it: catalyst bias noise (`draft.txt` nebula section) and exhaust-velocity inheritance for `onExhaust`. Done: `0.1.0`, `0.2.0`, `gui.1.0`, `0.3.0`, `0.5.0`, `0.5.1`, `0.4.0`, `0.4.1`, `0.6.0`, `gui.1.1` (`archive/`).
+Active next: `gui.2.0-plan.md` (settings panel + ⧉ export; flux tunables `flux.THRESH`, `flux.CAPTURE_DELAY_MAX`, `flux.SPIN_RIM_SPEED` already exposed on their owners). Deferred with it: catalyst bias noise (`draft.txt` nebula section) and exhaust-velocity inheritance for `onExhaust`. Done: `0.1.0`, `0.2.0`, `gui.1.0`, `0.3.0`, `0.5.0`, `0.5.1`, `0.4.0`, `0.4.1`, `0.6.0`, `gui.1.1`, `0.7.0`, `0.7.1` (`archive/`).
 Note: `index.html` binds `window[id]`; use `ui_*` ids for HUD elements and run `node experiments/boot_smoke.js` whenever `index.html` or globals change.
 
 ## housekeeping

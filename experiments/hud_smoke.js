@@ -31,12 +31,12 @@ function makeNode(id, tag = 'DIV', type = '') {
 const domMap = new Map();
 const rangeIds = new Set(['ui_burn', 'ui_mix_r', 'ui_mix_g', 'ui_mix_b', 'ui_speed']);
 const buttonIds = new Set(['ui_burn_off', 'ui_pre_ship', 'ui_pre_mag', 'ui_pre_dump', 'ui_restart', 'ui_speed_reset']);
-const checkIds = new Set(['ui_flux_seek']);
+const checkIds = new Set(['ui_flux_seek', 'ui_flux_rings']);
 const allIds = [
 	'ui_panel', 'ui_mass', 'ui_r_bar', 'ui_r_val', 'ui_g_bar', 'ui_g_val', 'ui_b_bar', 'ui_b_val',
 	'ui_chg_bar', 'ui_chg_val', 'ui_burn', 'ui_burn_val', 'ui_burn_off', 'ui_purity',
 	'ui_mix_r', 'ui_mix_g', 'ui_mix_b', 'ui_pre_ship', 'ui_pre_mag', 'ui_pre_dump',
-	'ui_flux_seek', 'ui_prop_swatch', 'ui_prop_info', 'ui_shot_info', 'ui_restart',
+	'ui_flux_seek', 'ui_flux_rings', 'ui_prop_swatch', 'ui_prop_info', 'ui_shot_info', 'ui_restart',
 	'ui_speed', 'ui_speed_val', 'ui_speed_reset'
 ];
 for (const id of allIds) {
@@ -106,6 +106,21 @@ hud.sync(world, engine);
 const seekWritesBefore = hud.writes;
 for (let f = 0; f < 10; f++) hud.sync(world, engine);
 assert(hud.writes - seekWritesBefore === 0, 'seek sync must be churn-free when unchanged');
+
+// 4b2. Ring-quarks checkbox defaults checked, toggles flux.countRingQuarks, blurs, and mirrors in sync
+const ringBox = domMap.get('ui_flux_rings');
+assert(ringBox.checked === true && flux.countRingQuarks === true, 'ring quarks checkbox must start checked');
+ringBox.checked = false;
+ringBox.emit('change');
+assert(flux.countRingQuarks === false && ringBox.blurred, 'ring quarks checkbox must clear flux.countRingQuarks and blur');
+hud.sync(world, engine);
+assert(ringBox.checked === false);
+flux.countRingQuarks = true;
+hud.sync(world, engine);
+assert(ringBox.checked === true, 'sync must mirror external flux.countRingQuarks changes');
+const ringWritesBefore = hud.writes;
+for (let f = 0; f < 10; f++) hud.sync(world, engine);
+assert(hud.writes - ringWritesBefore === 0, 'ring quarks sync must be churn-free when unchanged');
 
 // 4c. Game speed slider sets hud.gameSpeed, pause at 0, 1x button resets, external writes clamp and mirror
 const speedSlider = domMap.get('ui_speed');

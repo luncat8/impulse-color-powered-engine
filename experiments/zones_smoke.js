@@ -118,4 +118,53 @@ let remainder = 0;
 for (let i = 0; i < flux.MAX_QUARKS; i++) if (flux.qstate[i] !== flux.Q_NONE) remainder += flux.qr[i];
 assert(Math.abs(remainder - 0.051) < 1e-12);
 
-console.log('zones_smoke=ok hue_thresholds=ok prediction=ok depletion_rgb=ok field_relax=ok');
+// Ring quarks inside nebula rings clear D by default (including small off-grid rings and rims), and unchecking excludes them.
+assert.equal(flux.countRingQuarks, true, 'countRingQuarks must default to true');
+w.reset(2400, 1600);
+flux.reset(w, 0x51f15e);
+for (let k = 0; k < flux.MAX_NEBULAE; k++) {
+	if (!flux.nal[k]) continue;
+	const R = flux.ringR(k);
+	assert(!flux.depletionAt(w, flux.nx[k], flux.ny[k]), 'seeded nebula center must not be depleted');
+	for (let a = 0; a < 8; a++) {
+		const rx = flux.nx[k] + Math.cos(a * Math.PI * 0.25) * R;
+		const ry = flux.ny[k] + Math.sin(a * Math.PI * 0.25) * R;
+		assert(!flux.depletionAt(w, rx, ry), 'seeded nebula rim must not be depleted');
+	}
+}
+flux.countRingQuarks = false;
+for (let k = 0; k < flux.MAX_NEBULAE; k++) {
+	if (!flux.nal[k]) continue;
+	assert(flux.depletionAt(w, flux.nx[k], flux.ny[k]), 'excluding ring quarks must leave quark-free rings depleted');
+}
+flux.countRingQuarks = true;
+assert(!flux.depletionAt(w, flux.nx[0], flux.ny[0]), 're-enabling ring quarks must clear D inside nebula rings');
+
+// Small off-grid ring (between field samples) still clears D when ring quarks are counted.
+flux.qstate.fill(flux.Q_NONE);
+flux.nal.fill(0);
+flux.nal[0] = 1;
+flux.nx[0] = 833;
+flux.ny[0] = 733;
+flux.nvx[0] = 0;
+flux.nvy[0] = 0;
+flux.nang[0] = 0;
+flux.nspin[0] = 0;
+flux.nL[0] = 0;
+flux.nI[0] = 1;
+flux.ncount[0] = 3;
+flux.nmass[0] = 2.4;
+for (let i = 0; i < 3; i++) {
+	flux.qstate[i] = flux.Q_RING;
+	flux.qneb[i] = 0;
+	flux.qphase[i] = i * 2;
+	flux.qband[i] = 0.5;
+	flux.qr[i] = 0.8;
+	flux.qg[i] = 0;
+	flux.qb[i] = 0;
+}
+flux.depletionField.fill(0);
+for (let s = 0; s < 360; s++) flux.step(w, dt);
+assert(!flux.depletionAt(w, 833, 733), 'small off-grid ring quarks must prevent depletion at the ring');
+
+console.log('zones_smoke=ok hue_thresholds=ok prediction=ok depletion_rgb=ok field_relax=ok ring_quarks=ok');

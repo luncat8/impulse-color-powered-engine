@@ -152,9 +152,21 @@ button:hover {
 
 	<div class="sec">
 		<div class="row">
+			<span>SPEED</span>
+			<span id="ui_speed_val">1.00x</span>
+			<button id="ui_speed_reset" type="button">1x</button>
+		</div>
+		<div class="row">
+			<input id="ui_speed" type="range" min="0" max="400" step="5" value="100">
+		</div>
+	</div>
+
+	<div class="sec">
+		<div class="row">
 			<span>FLUX</span>
 			<label class="muted"><input id="ui_flux_seek" type="checkbox"> seek nebulae</label>
 		</div>
+		<div class="row"><span class="muted">left half: dominant color is the symbol · R⇄B opposite · G neutral</span></div>
 	</div>
 
 	<div class="sec">

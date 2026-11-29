@@ -111,6 +111,11 @@ example : player set back sector to be red and nose to be blue then if he hit so
 
 properly calculate collisions per color, no need to be 100% precise, do fast
 
+#### zone help
+
+in ship panel add current zone name
+
+on click open help drawer with zones list and list visual representation of rules: e.g. circle with R + circle G = result after annihilation
 
 
 #### deferred

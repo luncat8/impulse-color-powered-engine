@@ -23,6 +23,7 @@ const S_PROP_B = 15;
 const S_PROP_UMAG = 16;
 const S_SHOT_M = 17;
 const S_SHOT_U = 18;
+const S_SEEK = 19;
 
 const hudDom = {
 	panel: null,
@@ -45,6 +46,7 @@ const hudDom = {
 	preShip: null,
 	preMag: null,
 	preDump: null,
+	seek: null,
 	swatch: null,
 	propInfo: null,
 	shotInfo: null,
@@ -56,6 +58,7 @@ const hud = {
 	cache: hudCache,
 	worldRef: null,
 	engineRef: null,
+	fluxRef: null,
 	onRestart: null,
 	writes: 0,
 	init: initHud,
@@ -166,9 +169,15 @@ function onRestartClick(e) {
 	if (hud.onRestart) hud.onRestart();
 }
 
-function initHud(getById, w, eng, onRestart) {
+function onSeekChange(e) {
+	releaseFocus(e);
+	if (hud.fluxRef) hud.fluxRef.seekMode = hudDom.seek.checked;
+}
+
+function initHud(getById, w, eng, fx, onRestart) {
 	hud.worldRef = w;
 	hud.engineRef = eng;
+	hud.fluxRef = fx || null;
 	hud.onRestart = onRestart || null;
 	resetHudCache();
 
@@ -193,6 +202,7 @@ function initHud(getById, w, eng, onRestart) {
 	hudDom.preShip = getById('ui_pre_ship');
 	hudDom.preMag = getById('ui_pre_mag');
 	hudDom.preDump = getById('ui_pre_dump');
+	hudDom.seek = getById('ui_flux_seek');
 	hudDom.swatch = getById('ui_prop_swatch');
 	hudDom.propInfo = getById('ui_prop_info');
 	hudDom.shotInfo = getById('ui_shot_info');
@@ -217,6 +227,11 @@ function initHud(getById, w, eng, onRestart) {
 	hudDom.preMag.addEventListener('click', onPresetMag);
 	hudDom.preDump.addEventListener('click', onPresetDump);
 	hudDom.restart.addEventListener('click', onRestartClick);
+
+	if (hudDom.seek) {
+		hudDom.seek.addEventListener('change', onSeekChange);
+		hudDom.seek.checked = !!hud.fluxRef.seekMode;
+	}
 
 	syncHud(w, eng);
 }
@@ -307,6 +322,10 @@ function syncHud(w, eng) {
 	if (!hudDom.panel) return;
 	syncReservesAndCharge(w, eng);
 	syncGeneratorAndMix(eng);
+	if (hudDom.seek && hud.fluxRef) {
+		const seek = hud.fluxRef.seekMode ? 1 : 0;
+		if (slotChanged(S_SEEK, seek)) hudDom.seek.checked = seek === 1;
+	}
 }
 
 if (typeof module !== 'undefined') module.exports = hud;

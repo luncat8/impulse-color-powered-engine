@@ -44,6 +44,7 @@ function seedArena(seed = 0x51f15e) {
 	}
 	engine.reset(world);
 	controls.reset();
+	flux.reset(world, (seed ^ 0x9e3779b9) | 0);
 	predict.compute(world, engine);
 	hud.sync(world, engine);
 }
@@ -63,12 +64,13 @@ function frameTick(nowMs) {
 		controls.step(FIXED_DT);
 		engine.step(world, FIXED_DT);
 		world.step(FIXED_DT);
+		flux.step(world, FIXED_DT);
 		accumSec -= FIXED_DT;
 	}
 	controls.syncAim();
 	engine.updatePlan(world);
 	predict.compute(world, engine);
-	render.draw(world, engine, predict);
+	render.draw(world, engine, predict, flux);
 	hud.sync(world, engine);
 	requestAnimationFrame(frameTick);
 }
@@ -78,8 +80,11 @@ function boot() {
 	render.init(canvas);
 	controls.init(canvas, world, engine, render);
 	controls.onRestart = restartArena;
+	world.onAnnihilate = flux.onAnnihilate;
+	world.onDust = flux.onDust;
+	engine.onExhaust = flux.onExhaust;
 	seedArena();
-	hud.init($, world, engine, restartArena);
+	hud.init($, world, engine, flux, restartArena);
 	requestAnimationFrame(frameTick);
 }
 

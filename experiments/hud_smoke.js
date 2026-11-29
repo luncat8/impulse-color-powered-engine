@@ -4,6 +4,7 @@
 const assert = require('node:assert/strict');
 const world = require('../world.js');
 const engine = require('../engine.js');
+const flux = require('../flux.js');
 const controls = require('../controls.js');
 const hud = require('../hud.js');
 
@@ -15,6 +16,7 @@ function makeNode(id, tag = 'DIV', type = '') {
 		type,
 		value: '0',
 		textContent: '',
+		checked: false,
 		blurred: false,
 		style: { width: '', backgroundColor: '' },
 		addEventListener(ev, fn) { listeners.set(ev, fn); },
@@ -29,15 +31,16 @@ function makeNode(id, tag = 'DIV', type = '') {
 const domMap = new Map();
 const rangeIds = new Set(['ui_burn', 'ui_mix_r', 'ui_mix_g', 'ui_mix_b']);
 const buttonIds = new Set(['ui_burn_off', 'ui_pre_ship', 'ui_pre_mag', 'ui_pre_dump', 'ui_restart']);
+const checkIds = new Set(['ui_flux_seek']);
 const allIds = [
 	'ui_panel', 'ui_mass', 'ui_r_bar', 'ui_r_val', 'ui_g_bar', 'ui_g_val', 'ui_b_bar', 'ui_b_val',
 	'ui_chg_bar', 'ui_chg_val', 'ui_burn', 'ui_burn_val', 'ui_burn_off', 'ui_purity',
 	'ui_mix_r', 'ui_mix_g', 'ui_mix_b', 'ui_pre_ship', 'ui_pre_mag', 'ui_pre_dump',
-	'ui_prop_swatch', 'ui_prop_info', 'ui_shot_info', 'ui_restart'
+	'ui_flux_seek', 'ui_prop_swatch', 'ui_prop_info', 'ui_shot_info', 'ui_restart'
 ];
 for (const id of allIds) {
-	const tag = rangeIds.has(id) ? 'INPUT' : buttonIds.has(id) ? 'BUTTON' : 'SPAN';
-	const type = rangeIds.has(id) ? 'range' : buttonIds.has(id) ? 'button' : '';
+	const tag = rangeIds.has(id) ? 'INPUT' : buttonIds.has(id) ? 'BUTTON' : checkIds.has(id) ? 'INPUT' : 'SPAN';
+	const type = rangeIds.has(id) ? 'range' : buttonIds.has(id) ? 'button' : checkIds.has(id) ? 'checkbox' : '';
 	domMap.set(id, makeNode(id, tag, type));
 }
 
@@ -46,7 +49,7 @@ world.playerIdx = world.spawn(1200, 800, 0, 0, 20, 40, 10, world.SYM_PLUS, 0);
 engine.reset(world);
 
 let restarted = 0;
-hud.init(id => domMap.get(id), world, engine, () => { restarted++; });
+hud.init(id => domMap.get(id), world, engine, flux, () => { restarted++; });
 
 // 1. Steady-frame zero-churn sync: repeated sync() with unchanged state performs zero DOM writes
 const writesAfterInit = hud.writes;
@@ -87,6 +90,21 @@ assert(Math.abs(engine.mixR - 0.45) < 1e-9 && Math.abs(engine.mixB - 0.10) < 1e-
 
 domMap.get('ui_pre_ship').emit('click');
 assert(engine.mixR === 0.5 && engine.mixG === 1.0 && engine.mixB === 0.25);
+
+// 4b. Seek checkbox toggles flux.seekMode, blurs on change, and mirrors in sync
+const seekBox = domMap.get('ui_flux_seek');
+seekBox.checked = true;
+seekBox.emit('change');
+assert(flux.seekMode === true && seekBox.blurred, 'seek checkbox must set flux.seekMode and blur');
+hud.sync(world, engine);
+assert(seekBox.checked === true, 'sync must mirror seek mode back to the DOM');
+	seekBox.checked = false;
+	seekBox.emit('change');
+	assert(flux.seekMode === false, 'seek checkbox must clear flux.seekMode');
+	hud.sync(world, engine);
+	const seekWritesBefore = hud.writes;
+	for (let f = 0; f < 10; f++) hud.sync(world, engine);
+	assert(hud.writes - seekWritesBefore === 0, 'seek sync must be churn-free when unchanged');
 
 // 5. Focused range slider never blocks flight keys (- = [ ] \ R) in controls.js
 controls.worldRef = world;

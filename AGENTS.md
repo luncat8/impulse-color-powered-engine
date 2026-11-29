@@ -57,13 +57,13 @@ getObj().data().action()
 	// edit for: key maps, bind changes
 - relevance is decided from head -12. never read a full file just to learn what it is.
 
-- keep this map updated when ownership changes (planned owners across 0.1–0.4, gui.1):
+- keep this map updated when ownership changes:
 	main.js — owns boot, loop, and wiring only.
 	world.js — owns circle SoA pool, arena walls, symbols, continuous collisions.
 	engine.js — owns R generator, G charge, B% propellant speed cap, impulse launch.
 	controls.js — owns cursor aim, hold/dblclick mouse state, wheel, -=[]\ keys.
 	predict.js — owns wall-bounced trajectories and swept circle intersections.
-	flux.js — owns annihilation quarks, vacuum flux grid, delayed pair nucleation.
+	flux.js — owns annihilation quarks, vacuum flux grid, nebula rings, delayed pair nucleation.
 	render.js — owns canvas 2D camera, circles, telegraphs, trajectories, flux visuals.
 	hud.js — owns #ui_panel burn-speed, propellant RGB mix, and flux field checkbox DOM controls.
 	settings.js — owns #set_panel tunable registry, clipboard token export, reset-to-defaults.
@@ -136,7 +136,7 @@ getObj().data().action()
 
 ## current workstream
 
-Active next: `0.4.0-plan.md` (quark flux, nebula rings, metaball field, pair nucleation). Then `0.6.0` (retune: yield 80000, ENGINE_GAIN 8, burn-to-quarks), `gui.2.0` (settings panel + ⧉ export). Done: `0.1.0`, `0.2.0`, `gui.1.0`, `0.3.0`, `0.5.0` (`archive/`).
+Active next: `gui.2.0-plan.md` (settings panel + ⧉ export; flux tunables `flux.THRESH`, `flux.CAPTURE_DELAY_MAX`, `flux.SPIN_RIM_SPEED` already exposed on their owners). Deferred with it: catalyst bias noise (`draft.txt` nebula section) and exhaust-velocity inheritance for `onExhaust`. Done: `0.1.0`, `0.2.0`, `gui.1.0`, `0.3.0`, `0.5.0`, `0.5.1`, `0.4.0` (`archive/`).
 Note: `index.html` binds `window[id]`; use `ui_*` ids for HUD elements and run `node experiments/boot_smoke.js` whenever `index.html` or globals change.
 
 ## housekeeping

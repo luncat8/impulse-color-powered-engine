@@ -1,5 +1,5 @@
-// owns: canvas 2D context, viewport scaling, camera, RGB fill cache, glyphs, trajectories, and telegraph
-// edit for: visual styling, camera zoom/follow, circle/symbol/trajectory/marker rendering
+// owns: canvas 2D context, viewport scaling, camera, RGB fill cache, glyphs, trajectories, telegraph, flux visuals
+// edit for: visual styling, camera zoom/follow, circle/symbol/trajectory/marker rendering, fog and nebula layers
 
 const HEX = new Array(256);
 for (let i = 0; i < 256; i++) HEX[i] = (i < 16 ? '0' : '') + i.toString(16);
@@ -46,6 +46,145 @@ const PINCH_RATE = 0.0025;
 const BAR_SCALE = 0.45;
 const HALF_PI = Math.PI * 0.5;
 const TAU = Math.PI * 2;
+const FOG_SCALE = 0.2;
+const FOG_ALPHA = 0.62;
+
+// Low-res offscreen fog is the metaball blur: additive blobs, subtractive circle
+// shadows, then a smoothed upscale. 64-entry quantized palette avoids per-blob strings.
+const FLUX_PAL = new Array(64);
+const fog = { canvas: null, ctx: null, w: 0, h: 0 };
+
+function fluxPal(cr, cg, cb) {
+	const dr = (255 * cr) | 0;
+	const dg = (255 * cg) | 0;
+	const db = (255 * cb) | 0;
+	const idx = ((dr >> 6) << 4) | ((dg >> 6) << 2) | (db >> 6);
+	let s = FLUX_PAL[idx];
+	if (s === undefined) {
+		s = '#' + HEX[dr] + HEX[dg] + HEX[db];
+		FLUX_PAL[idx] = s;
+	}
+	return s;
+}
+
+function syncFogCanvas(w) {
+	const fw = Math.max(8, Math.ceil(w.arenaW * FOG_SCALE));
+	const fh = Math.max(8, Math.ceil(w.arenaH * FOG_SCALE));
+	if (fog.canvas && fog.w === fw && fog.h === fh) return;
+	fog.w = fw;
+	fog.h = fh;
+	if (!fog.canvas) {
+		fog.canvas = document.createElement('canvas');
+		fog.ctx = fog.canvas.getContext('2d');
+	}
+	fog.canvas.width = fw;
+	fog.canvas.height = fh;
+}
+
+function fogBlob(c, x, y, rad, cr, cg, cb, alpha) {
+	c.globalAlpha = alpha;
+	c.fillStyle = fluxPal(cr, cg, cb);
+	c.beginPath();
+	c.arc(x * FOG_SCALE, y * FOG_SCALE, rad * FOG_SCALE, 0, TAU);
+	c.fill();
+}
+
+function drawFogLayer(w, fx) {
+	if (!fx) return;
+	syncFogCanvas(w);
+	const c = fog.ctx;
+	c.setTransform(1, 0, 0, 1, 0, 0);
+	c.globalCompositeOperation = 'source-over';
+	c.clearRect(0, 0, fog.w, fog.h);
+	c.globalCompositeOperation = 'lighter';
+	for (let k = 0; k < fx.MAX_NEBULAE; k++) {
+		if (!fx.nal[k] || fx.nmass[k] <= 0) continue;
+		const mx = Math.max(fx.nr[k], fx.ng[k], fx.nb[k], 1e-9);
+		fogBlob(c, fx.nx[k], fx.ny[k], fx.ringR(k) * 1.25, fx.nr[k] / mx, fx.ng[k] / mx, fx.nb[k] / mx, Math.min(0.42, 0.1 + 0.008 * fx.nmass[k]));
+	}
+	for (let i = 0; i < fx.MAX_QUARKS; i++) {
+		const m = fx.qr[i] + fx.qg[i] + fx.qb[i];
+		if (fx.qstate[i] === fx.Q_NONE || m <= 0) continue;
+		const mx = Math.max(fx.qr[i], fx.qg[i], fx.qb[i], 1e-9);
+		fogBlob(c, fx.qx[i], fx.qy[i], Math.min(70, 22 + 6 * m), fx.qr[i] / mx, fx.qg[i] / mx, fx.qb[i] / mx, Math.min(0.55, 0.18 + 0.12 * m));
+	}
+	c.globalCompositeOperation = 'destination-out';
+	c.fillStyle = '#000000';
+	for (let i = 0; i < w.MAX_CIRCLES; i++) {
+		if (!w.alive[i]) continue;
+		const str = fx.SHADOW_BASE + fx.SHADOW_MASS_K * Math.min(w.mass[i], fx.SHADOW_MASS_CAP);
+		c.globalAlpha = Math.min(0.9, 0.35 + 0.02 * str);
+		c.beginPath();
+		c.arc(w.x[i] * FOG_SCALE, w.y[i] * FOG_SCALE, (w.rad[i] * fx.SHADOW_SPAN + fx.SHADOW_PAD) * FOG_SCALE, 0, TAU);
+		c.fill();
+	}
+	const ctx = render.ctx;
+	ctx.globalAlpha = FOG_ALPHA;
+	ctx.globalCompositeOperation = 'lighter';
+	ctx.drawImage(fog.canvas, 0, 0, w.arenaW, w.arenaH);
+	ctx.globalCompositeOperation = 'source-over';
+	ctx.globalAlpha = 1;
+}
+
+function drawFluxCrisp(ctx, fx) {
+	if (!fx) return;
+	ctx.lineWidth = 1.5;
+	for (let k = 0; k < fx.MAX_NEBULAE; k++) {
+		if (!fx.nal[k]) continue;
+		const breathe = 1 + fx.BREATHE_AMP * Math.sin(fx.simT * fx.BREATHE_RATE + fx.nphase[k]);
+		const mx = Math.max(fx.nr[k], fx.ng[k], fx.nb[k], 1e-9);
+		ctx.strokeStyle = fluxPal(fx.nr[k] / mx, fx.ng[k] / mx, fx.nb[k] / mx);
+		ctx.globalAlpha = 0.16;
+		ctx.beginPath();
+		ctx.arc(fx.nx[k], fx.ny[k], fx.ringR(k) * breathe, 0, TAU);
+		ctx.stroke();
+	}
+	for (let i = 0; i < fx.MAX_QUARKS; i++) {
+		const st = fx.qstate[i];
+		if (st === fx.Q_NONE) continue;
+		const m = fx.qr[i] + fx.qg[i] + fx.qb[i];
+		if (m <= 0) continue;
+		const mx = Math.max(fx.qr[i], fx.qg[i], fx.qb[i], 1e-9);
+		const col = fluxPal(fx.qr[i] / mx, fx.qg[i] / mx, fx.qb[i] / mx);
+		if (st === fx.Q_FREE) {
+			ctx.strokeStyle = col;
+			ctx.globalAlpha = 0.5;
+			ctx.lineWidth = 1.8;
+			ctx.beginPath();
+			ctx.moveTo(fx.qx[i], fx.qy[i]);
+			ctx.lineTo(fx.qx[i] - fx.qvx[i] * 0.045, fx.qy[i] - fx.qvy[i] * 0.045);
+			ctx.stroke();
+		}
+		ctx.fillStyle = col;
+		ctx.globalAlpha = st === fx.Q_RING ? 0.85 : st === fx.Q_DOCK ? 0.8 : 0.9;
+		ctx.beginPath();
+		ctx.arc(fx.qx[i], fx.qy[i], 2.4, 0, TAU);
+		ctx.fill();
+	}
+	for (let k = 0; k < fx.np; k++) {
+		const t = 1 - fx.pt[k] / fx.TELEGRAPH_T;
+		const ease = 1 - (1 - t) * (1 - t);
+		const rad = fx.pr0[k] + (fx.pr1[k] - fx.pr0[k]) * ease;
+		const mx = Math.max(fx.pmr[k], fx.pmg[k], fx.pmb[k], 1e-9);
+		const col = fluxPal(fx.pmr[k] / mx, fx.pmg[k] / mx, fx.pmb[k] / mx);
+		const rot = fx.simT * 1.3;
+		ctx.strokeStyle = col;
+		ctx.globalAlpha = 0.25 + 0.6 * t;
+		ctx.lineWidth = 1.6;
+		ctx.beginPath();
+		ctx.arc(fx.pdx[k], fx.pdy[k], rad, rot, rot + 2.4);
+		ctx.stroke();
+		ctx.beginPath();
+		ctx.arc(fx.pdx[k], fx.pdy[k], rad, rot + Math.PI, rot + Math.PI + 2.4);
+		ctx.stroke();
+		ctx.globalAlpha = 0.08;
+		ctx.fillStyle = col;
+		ctx.beginPath();
+		ctx.arc(fx.pdx[k], fx.pdy[k], rad, 0, TAU);
+		ctx.fill();
+	}
+	ctx.globalAlpha = 1;
+}
 
 function drawPlus(ctx, x, y, r) {
 	const s = r * 0.38;
@@ -386,7 +525,7 @@ function drawIntersections(ctx, w, eng, pred) {
 	}
 }
 
-function drawFrame(w, eng, pred) {
+function drawFrame(w, eng, pred, fx) {
 	const ctx = render.ctx;
 	if (!ctx) return;
 	updateCamera(w);
@@ -402,6 +541,8 @@ function drawFrame(w, eng, pred) {
 	ctx.setTransform(z, 0, 0, z, ox, oy);
 
 	drawArenaGrid(ctx, w.arenaW, w.arenaH);
+	drawFogLayer(w, fx);
+	drawFluxCrisp(ctx, fx);
 	drawTrajectories(ctx, pred);
 	for (let i = 0; i < w.MAX_CIRCLES; i++) {
 		if (w.alive[i]) drawCircle(ctx, w, i, eng);

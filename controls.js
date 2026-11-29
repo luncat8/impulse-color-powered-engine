@@ -144,7 +144,8 @@ function massRateForShip(w) {
 function isEditableTarget(el) {
 	if (!el || !el.tagName) return false;
 	const tag = el.tagName;
-	if (tag === 'INPUT') return el.type !== 'range' && el.type !== 'button';
+	// range/button/checkbox never swallow flight keys; text inputs do
+	if (tag === 'INPUT') return el.type !== 'range' && el.type !== 'button' && el.type !== 'checkbox';
 	return tag === 'TEXTAREA' || tag === 'SELECT';
 }
 

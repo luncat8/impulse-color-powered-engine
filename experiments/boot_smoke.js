@@ -12,10 +12,11 @@ const html = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
 let drawOps = 0;
 const mockCtx = {
 	fillStyle: '', strokeStyle: '', lineWidth: 1, lineCap: '', lineJoin: '', globalAlpha: 1,
+	globalCompositeOperation: 'source-over',
 	setTransform() {}, save() {}, restore() {}, setLineDash() {},
 	fillRect() {}, strokeRect() {}, beginPath() {}, closePath() {},
 	moveTo() {}, lineTo() { drawOps++; }, stroke() {}, fill() {},
-	arc() { drawOps++; }
+	arc() { drawOps++; }, clearRect() {}, drawImage() {}
 };
 
 function makeMockElement(id) {

@@ -74,6 +74,16 @@ input[type="range"] {
 #ui_mix_r { accent-color: #ff4d5e; }
 #ui_mix_g { accent-color: #38e889; }
 #ui_mix_b { accent-color: #4da6ff; }
+#ui_flux_seek {
+	margin: 0 5px 0 0;
+	cursor: pointer;
+	accent-color: #6ea2f5;
+}
+label.muted {
+	display: flex;
+	align-items: center;
+	cursor: pointer;
+}
 button {
 	padding: 1px 6px;
 	background: rgba(120, 155, 215, 0.14);
@@ -142,6 +152,13 @@ button:hover {
 
 	<div class="sec">
 		<div class="row">
+			<span>FLUX</span>
+			<label class="muted"><input id="ui_flux_seek" type="checkbox"> seek nebulae</label>
+		</div>
+	</div>
+
+	<div class="sec">
+		<div class="row">
 			<span class="muted">Hold/-= m · Whl/[] u · 2x/\</span>
 			<button id="ui_restart" type="button">Restart [R]</button>
 		</div>
@@ -149,6 +166,7 @@ button:hover {
 </div>
 <script src="world.js"></script>
 <script src="engine.js"></script>
+<script src="flux.js"></script>
 <script src="controls.js"></script>
 <script src="predict.js"></script>
 <script src="render.js"></script>

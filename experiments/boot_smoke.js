@@ -10,10 +10,11 @@ const rootDir = path.resolve(__dirname, '..');
 const html = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
 
 let drawOps = 0;
+let fieldDraws = 0;
 const mockCtx = {
 	fillStyle: '', strokeStyle: '', lineWidth: 1, lineCap: '', lineJoin: '', globalAlpha: 1,
 	setTransform() {}, save() {}, restore() {}, setLineDash() {},
-	fillRect() {}, strokeRect() {}, beginPath() {}, closePath() {},
+	fillRect() {}, clearRect() {}, drawImage() { fieldDraws++; }, strokeRect() {}, beginPath() {}, closePath() {},
 	moveTo() {}, lineTo() { drawOps++; }, stroke() {}, fill() {},
 	arc() { drawOps++; }
 };
@@ -62,6 +63,7 @@ for (const m of html.matchAll(/<script\s+src="([^"]+)"><\/script>/g)) {
 assert(typeof rafCb === 'function', 'boot did not schedule requestAnimationFrame');
 rafCb(16);
 rafCb(48);
+assert(fieldDraws > 0, 'flux field canvas was not composited');
 assert(drawOps > 50, `expected rendered circles and telegraph, got drawOps=${drawOps}`);
 
 console.log(`boot_smoke=ok scripts=${scripts.length} ids=${elements.size} draw_ops=${drawOps}`);

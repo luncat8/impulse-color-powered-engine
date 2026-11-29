@@ -110,4 +110,18 @@ controls.onKeyDown({
 });
 assert(restarted === 2, `expected button + KeyR restart, got ${restarted}`);
 
+// Flux mode responds to the checkbox and follows external state changes.
+const fluxMode = { fieldOn: true };
+const checkbox = makeNode('ui_flux_field', 'INPUT', 'checkbox');
+domMap.set('ui_flux_field', checkbox);
+hud.init(id => domMap.get(id), world, engine, () => {}, fluxMode);
+assert.equal(checkbox.checked, true);
+checkbox.checked = false;
+checkbox.emit('change');
+assert.equal(fluxMode.fieldOn, false);
+hud.sync(world, engine);
+fluxMode.fieldOn = true;
+hud.sync(world, engine);
+assert.equal(checkbox.checked, true);
+
 console.log(`plan=gui.1.0 init_writes=${writesAfterInit} steady_writes=${steadyWrites} swatch=${domMap.get('ui_prop_swatch').style.backgroundColor} restarts=${restarted} status=ok`);

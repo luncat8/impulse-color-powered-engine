@@ -14,3 +14,5 @@
 - **Phase-exact wall reflection (`2 * boundary - pos`)**: Using exact reflection in `world.step` matches continuous analytical wall raycasting to `~5e-12 px` across multi-wall bounces without sub-stepping.
 - **Post-launch encounter mass `mCur - mp`**: Classify `launchPath` intercepts against `mCur - mp` (not pre-launch `mCur`) so over-throwing propellant dynamically flips `HIT_ABSORB` to `HIT_DANGER` when the ship would arrive smaller than its target.
 - **Preallocated Canvas dash arrays**: Reuse module-level `DASH_*` constant arrays for `ctx.setLineDash(...)` instead of inline `[a, b]` literals in `render.draw`.
+- **Bounded matter pools**: Reserve telegraph and circle capacity before consuming matter; when a quark pool fills, coalesce incoming RGB and momentum instead of silently dropping emissions. Test founders, saturation, and pending spawns separately from the ordinary path.
+- **Classic script collisions**: All top-level lexical bindings share one namespace across script tags; exercise the actual HTML script order in the boot VM, not only `node --check` per file.

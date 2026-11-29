@@ -23,6 +23,7 @@ const S_PROP_B = 15;
 const S_PROP_UMAG = 16;
 const S_SHOT_M = 17;
 const S_SHOT_U = 18;
+const S_FLUX = 19;
 
 const hudDom = {
 	panel: null,
@@ -48,6 +49,7 @@ const hudDom = {
 	swatch: null,
 	propInfo: null,
 	shotInfo: null,
+	fluxField: null,
 	restart: null
 };
 
@@ -57,6 +59,7 @@ const hud = {
 	worldRef: null,
 	engineRef: null,
 	onRestart: null,
+	fluxRef: null,
 	writes: 0,
 	init: initHud,
 	resetCache: resetHudCache,
@@ -166,10 +169,11 @@ function onRestartClick(e) {
 	if (hud.onRestart) hud.onRestart();
 }
 
-function initHud(getById, w, eng, onRestart) {
+function initHud(getById, w, eng, onRestart, fluxRef) {
 	hud.worldRef = w;
 	hud.engineRef = eng;
 	hud.onRestart = onRestart || null;
+	hud.fluxRef = fluxRef || null;
 	resetHudCache();
 
 	hudDom.panel = getById('ui_panel');
@@ -197,6 +201,7 @@ function initHud(getById, w, eng, onRestart) {
 	hudDom.propInfo = getById('ui_prop_info');
 	hudDom.shotInfo = getById('ui_shot_info');
 	hudDom.restart = getById('ui_restart');
+	hudDom.fluxField = getById('ui_flux_field');
 
 	// Block mousedown/dblclick/wheel/contextmenu from reaching canvas while leaving window mouseup free
 	hudDom.panel.addEventListener('mousedown', stopCanvasLeak);
@@ -217,8 +222,16 @@ function initHud(getById, w, eng, onRestart) {
 	hudDom.preMag.addEventListener('click', onPresetMag);
 	hudDom.preDump.addEventListener('click', onPresetDump);
 	hudDom.restart.addEventListener('click', onRestartClick);
+	if (hudDom.fluxField && hud.fluxRef) {
+		hudDom.fluxField.addEventListener('change', onFluxFieldChange);
+	}
 
 	syncHud(w, eng);
+}
+
+function onFluxFieldChange() {
+	if (!hud.fluxRef || !hudDom.fluxField) return;
+	hud.fluxRef.fieldOn = hudDom.fluxField.checked;
 }
 
 function syncReservesAndCharge(w, eng) {
@@ -306,6 +319,10 @@ function syncHud(w, eng) {
 	if (!hudDom.panel) return;
 	syncReservesAndCharge(w, eng);
 	syncGeneratorAndMix(eng);
+	if (hud.fluxRef && hudDom.fluxField) {
+		const v = hud.fluxRef.fieldOn ? 1 : 0;
+		if (slotChanged(S_FLUX, v)) hudDom.fluxField.checked = hud.fluxRef.fieldOn;
+	}
 }
 
 if (typeof module !== 'undefined') module.exports = hud;

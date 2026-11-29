@@ -371,7 +371,7 @@ function drawIntersections(ctx, w, eng, pred) {
 	}
 }
 
-function drawFrame(w, eng, pred) {
+function drawFrame(w, eng, pred, flux) {
 	const ctx = render.ctx;
 	if (!ctx) return;
 	updateCamera(w);
@@ -387,12 +387,145 @@ function drawFrame(w, eng, pred) {
 	ctx.setTransform(z, 0, 0, z, ox, oy);
 
 	drawArenaGrid(ctx, w.arenaW, w.arenaH);
+	if (flux) drawFluxField(ctx, w, flux);
 	drawTrajectories(ctx, pred);
 	for (let i = 0; i < w.MAX_CIRCLES; i++) {
 		if (w.alive[i]) drawCircle(ctx, w, i, eng);
 	}
+	if (flux) drawFluxEntities(ctx, w, flux);
 	drawIntersections(ctx, w, eng, pred);
 	drawTelegraph(ctx, w, eng);
 }
+
+// ---- flux visuals: seeded Catalyst-bias metaball field, nebula rings, quarks, spawn telegraphs ----
+
+const fieldStyles = Array.from({ length: 65 }, (_, i) => `rgba(90,165,205,${i / 128})`);
+const FLUX_QN = 1024;
+const qFillCache = new Array(FLUX_QN).fill(null);
+const qFillR = new Float64Array(FLUX_QN);
+const qFillG = new Float64Array(FLUX_QN);
+const qFillB = new Float64Array(FLUX_QN);
+let fluxFieldCanvas = null;
+let fluxFieldCtx = null;
+
+function normColorCss(r, g, b) {
+	const cMax = Math.max(r, g, b, 1e-9);
+	const dr = (255 * r / cMax) | 0;
+	const dg = (255 * g / cMax) | 0;
+	const db = (255 * b / cMax) | 0;
+	return '#' + HEX[dr] + HEX[dg] + HEX[db];
+}
+
+function quarkCss(flux, i) {
+	if (qFillCache[i] !== null && qFillR[i] === flux.qr[i] && qFillG[i] === flux.qg[i] && qFillB[i] === flux.qb[i]) {
+		return qFillCache[i];
+	}
+	const c = normColorCss(flux.qr[i], flux.qg[i], flux.qb[i]);
+	qFillCache[i] = c;
+	qFillR[i] = flux.qr[i];
+	qFillG[i] = flux.qg[i];
+	qFillB[i] = flux.qb[i];
+	return c;
+}
+
+function ensureFluxField() {
+	if (fluxFieldCanvas) return typeof fluxFieldCtx.drawImage === 'function';
+	if (typeof document === 'undefined' || !document.createElement) return false;
+	const c = document.createElement('canvas');
+	const fc = c && c.getContext ? c.getContext('2d') : null;
+	if (!fc || typeof fc.drawImage !== 'function' || typeof fc.clearRect !== 'function' || typeof fc.fillRect !== 'function') {
+		return false;
+	}
+	fluxFieldCanvas = c;
+	fluxFieldCtx = fc;
+	return true;
+}
+
+function drawFluxField(ctx, w, flux) {
+	if (!flux.fieldOn || flux.gridW === 0) return;
+	if (!ensureFluxField()) return;
+	const GW = flux.gridW, GH = flux.gridH;
+	if (fluxFieldCanvas.width !== GW || fluxFieldCanvas.height !== GH) { fluxFieldCanvas.width = GW; fluxFieldCanvas.height = GH; }
+	const fc = fluxFieldCtx;
+	fc.clearRect(0, 0, GW, GH);
+	const thr = flux.THRESH;
+	for (let j = 0; j < GH; j++) {
+		for (let i = 0; i < GW; i++) {
+			const d = flux.density[j * GW + i];
+			const a = (d - thr * 0.5) / thr;
+			if (a <= 0.02) continue;
+			fc.fillStyle = fieldStyles[Math.min(64, (a * 64) | 0)];
+			fc.fillRect(i, j, 1, 1);
+		}
+	}
+	ctx.save();
+	ctx.imageSmoothingEnabled = true;
+	ctx.globalCompositeOperation = 'lighter';
+	ctx.drawImage(fluxFieldCanvas, 0, 0, GW, GH, 0, 0, w.arenaW, w.arenaH);
+	ctx.globalCompositeOperation = 'source-over';
+	ctx.restore();
+}
+
+function drawRings(ctx, w, flux) {
+	for (let r = 0; r < flux.ringAlive.length; r++) {
+		if (!flux.ringAlive[r]) continue;
+		const x = flux.ringX[r], y = flux.ringY[r], rad = flux.ringRad[r];
+		ctx.strokeStyle = normColorCss(flux.ringMR[r], flux.ringMG[r], flux.ringMB[r]);
+		ctx.globalAlpha = 0.5;
+		ctx.lineWidth = 2;
+		ctx.beginPath();
+		ctx.arc(x, y, rad, 0, TAU);
+		ctx.stroke();
+		ctx.globalAlpha = 1;
+		// resident quarks ride the rotating rim
+		for (let k = 0; k < flux.qalive.length; k++) {
+			if (!flux.qalive[k] || flux.qstate[k] !== 2 || flux.qring[k] !== r) continue;
+			ctx.fillStyle = quarkCss(flux, k);
+			ctx.beginPath();
+			ctx.arc(flux.qx[k], flux.qy[k], flux.QUARK_R * 0.8, 0, TAU);
+			ctx.fill();
+		}
+	}
+}
+
+function drawQuarks(ctx, w, flux) {
+	for (let k = 0; k < flux.qalive.length; k++) {
+		if (!flux.qalive[k] || flux.qstate[k] === 2) continue;
+		ctx.fillStyle = quarkCss(flux, k);
+		ctx.globalAlpha = flux.qstate[k] === 1 ? 0.55 : 0.85;
+		ctx.beginPath();
+		ctx.arc(flux.qx[k], flux.qy[k], flux.QUARK_R, 0, TAU);
+		ctx.fill();
+	}
+	ctx.globalAlpha = 1;
+}
+
+function drawFluxTelegraphs(ctx, w, flux) {
+	for (let p = 0; p < flux.pendAlive.length; p++) {
+		if (!flux.pendAlive[p]) continue;
+		const t = Math.min(1, 1 - flux.pendT[p] / flux.SPAWN_INTERVAL_S);
+		const site = flux.SITE_R * t;
+		ctx.strokeStyle = 'rgba(240,246,255,0.5)';
+		ctx.lineWidth = 1.4;
+		ctx.setLineDash(DASH_LAUNCH);
+		ctx.beginPath();
+		ctx.arc(flux.pendX[p], flux.pendY[p], site, 0, TAU);
+		ctx.stroke();
+		ctx.setLineDash(DASH_SOLID);
+		ctx.fillStyle = normColorCss(flux.pendR[p], flux.pendG[p], flux.pendB[p]);
+		ctx.globalAlpha = 0.18 + 0.5 * t;
+		ctx.beginPath();
+		ctx.arc(flux.pendX[p], flux.pendY[p], site, 0, TAU);
+		ctx.fill();
+		ctx.globalAlpha = 1;
+	}
+}
+
+function drawFluxEntities(ctx, w, flux) {
+	drawRings(ctx, w, flux);
+	drawQuarks(ctx, w, flux);
+	drawFluxTelegraphs(ctx, w, flux);
+}
+
 
 if (typeof module !== 'undefined') module.exports = render;

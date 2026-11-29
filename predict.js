@@ -9,6 +9,7 @@ const MAX_HITS = 8;
 const HIT_ABSORB = 1;
 const HIT_DANGER = 2;
 const HIT_ANNIHILATE = 3;
+const HIT_INERT = 4;
 
 function makePathBuffer() {
 	return {
@@ -53,6 +54,7 @@ const predict = {
 	HIT_ABSORB,
 	HIT_DANGER,
 	HIT_ANNIHILATE,
+	HIT_INERT,
 	launchActive: 0,
 	curPath,
 	launchPath,
@@ -176,13 +178,11 @@ function findFirstImpact(shipPath, targPath, rSum) {
 	return -1;
 }
 
-// Ship symbol is re-derived at the contact x because the left half keys symbols on dominant color
-function classifyEncounter(w, sr, sg, sb, mShip, j, hx) {
-	const symShip = w.symFor(sr, sg, sb, w.sym[w.playerIdx], hx);
-	const sj = w.symOf(j, hx);
-	if (w.OPPOSITE[symShip] === sj) return HIT_ANNIHILATE;
-	if (sj === symShip || sj === w.SYM_NONE) return HIT_ABSORB;
-	return mShip >= w.mass[j] ? HIT_ABSORB : HIT_DANGER;
+function classifyEncounter(w, sr, sg, sb, mShip, j, hx, hy) {
+	const rel = w.relationFor(sr, sg, sb, w.sym[w.playerIdx], w.r[j], w.g[j], w.b[j], w.sym[j], hx, hy);
+	if (rel === w.REL_INERT) return HIT_INERT;
+	if (rel === w.REL_OPPOSITE) return HIT_ANNIHILATE;
+	return w.firstWins(rel, mShip, w.mass[j], true, false) ? HIT_ABSORB : HIT_DANGER;
 }
 
 function insertHitSorted(hits, tHit, target, sx, sy, tx, ty, kind) {
@@ -246,11 +246,13 @@ function computePredictions(w, eng) {
 		if (tCur >= 0) {
 			const sx = samplePathX(curPath, tCur);
 			const tx = samplePathX(targScratch, tCur);
+			const sy = samplePathY(curPath, tCur);
+			const ty = samplePathY(targScratch, tCur);
+			const f = rCur / (rCur + rj);
 			insertHitSorted(
 				curHits, tCur, j,
-				sx, samplePathY(curPath, tCur),
-				tx, samplePathY(targScratch, tCur),
-				classifyEncounter(w, w.r[p], w.g[p], w.b[p], mCur, j, 0.5 * (sx + tx))
+				sx, sy, tx, ty,
+				classifyEncounter(w, w.r[p], w.g[p], w.b[p], mCur, j, sx + (tx - sx) * f, sy + (ty - sy) * f)
 			);
 		}
 		if (!hasLaunch) continue;
@@ -258,11 +260,13 @@ function computePredictions(w, eng) {
 		if (tLn >= 0) {
 			const sx = samplePathX(launchPath, tLn);
 			const tx = samplePathX(targScratch, tLn);
+			const sy = samplePathY(launchPath, tLn);
+			const ty = samplePathY(targScratch, tLn);
+			const f = rLaunch / (rLaunch + rj);
 			insertHitSorted(
 				launchHits, tLn, j,
-				sx, samplePathY(launchPath, tLn),
-				tx, samplePathY(targScratch, tLn),
-				classifyEncounter(w, w.r[p] - pl.rp, w.g[p] - pl.gp, w.b[p] - pl.bp, mLaunch, j, 0.5 * (sx + tx))
+				sx, sy, tx, ty,
+				classifyEncounter(w, w.r[p] - pl.rp, w.g[p] - pl.gp, w.b[p] - pl.bp, mLaunch, j, sx + (tx - sx) * f, sy + (ty - sy) * f)
 			);
 		}
 	}

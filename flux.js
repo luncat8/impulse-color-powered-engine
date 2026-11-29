@@ -1,4 +1,4 @@
-// owns: annihilation/exhaust/dust quarks, quark density field, nebula rings, homing, condensation telegraphs, pair nucleation
+// owns: annihilation/exhaust/dust quarks, quark density and depletion fields, nebula rings, homing, condensation telegraphs, pair nucleation
 // edit for: quark lifecycle, ring capture/rotation, density thresholds, circle spawning
 
 const MAX_QUARKS = 384;
@@ -27,6 +27,12 @@ const BREATHE_AMP = 0.04;
 const BREATHE_RATE = 0.9;
 
 const QUARK_BLOB_R = 150;
+const DEPLETION_COLS = 25;
+const DEPLETION_ROWS = 17;
+const DEPLETION_THRESHOLD = 0.5;
+const DEPLETION_BURN = 0.12;
+const DEPLETION_SCAN = 0.5;
+const DEPLETION_RELAX = 5;
 
 const THRESH = 11;
 const VAC_SCAN_DT = 0.3;
@@ -106,6 +112,8 @@ const pmb = new Float64Array(MAX_PENDING);
 const ppair = new Uint8Array(MAX_PENDING);
 const psrc = new Int16Array(MAX_PENDING);
 
+const depletionField = new Float64Array(DEPLETION_COLS * DEPLETION_ROWS);
+
 const ringScratch = new Int32Array(MAX_QUARKS);
 
 let simT = 0;
@@ -115,6 +123,7 @@ let qCursor = 0;
 let np = 0;
 let fluxRng = 0x51f15e;
 let fluxWorld = null;
+let depletionScanT = 0;
 
 const flux = {
 	MAX_QUARKS,
@@ -136,6 +145,8 @@ const flux = {
 	BREATHE_AMP,
 	BREATHE_RATE,
 	TELEGRAPH_T,
+	DEPLETION_COLS, DEPLETION_ROWS, DEPLETION_THRESHOLD, DEPLETION_BURN, depletionField,
+	depletionAt,
 	seekMode: false,
 	qx, qy, qvx, qvy, qr, qg, qb, qage, qphase, qband, qdockT, qstate, qdom, qneb,
 	nal, nx, ny, nvx, nvy, nang, nspin, nL, nI, nmass, ncount, nr, ng, nb, nphase, ndom,
@@ -243,6 +254,49 @@ function shadowAt(w, x, y) {
 
 function densityAt(w, x, y) {
 	return freeBlob(x, y) + nebulaBlob(x, y, -1) - shadowAt(w, x, y);
+}
+
+function updateDepletionField(w, blend) {
+	for (let y = 0; y < DEPLETION_ROWS; y++) {
+		const py = w.arenaH * y / (DEPLETION_ROWS - 1);
+		for (let x = 0; x < DEPLETION_COLS; x++) {
+			const px = w.arenaW * x / (DEPLETION_COLS - 1);
+			const i = y * DEPLETION_COLS + x;
+			// Circle shadows are excluded: a circle must not create its own depletion zone.
+			const density = freeBlob(px, py) + nebulaBlob(px, py, -1);
+			depletionField[i] += (density - depletionField[i]) * blend;
+		}
+	}
+}
+
+function depletionAt(w, x, y) {
+	const gx = Math.max(0, Math.min(DEPLETION_COLS - 1, x / w.arenaW * (DEPLETION_COLS - 1)));
+	const gy = Math.max(0, Math.min(DEPLETION_ROWS - 1, y / w.arenaH * (DEPLETION_ROWS - 1)));
+	const x0 = Math.min(DEPLETION_COLS - 2, Math.floor(gx));
+	const y0 = Math.min(DEPLETION_ROWS - 2, Math.floor(gy));
+	const fx = gx - x0;
+	const fy = gy - y0;
+	const i = y0 * DEPLETION_COLS + x0;
+	const a = depletionField[i] * (1 - fx) + depletionField[i + 1] * fx;
+	const b = depletionField[i + DEPLETION_COLS] * (1 - fx) + depletionField[i + DEPLETION_COLS + 1] * fx;
+	return a * (1 - fy) + b * fy < DEPLETION_THRESHOLD;
+}
+
+function burnDepletedCircles(w, dt) {
+	for (let i = 0; i < w.MAX_CIRCLES; i++) {
+		if (!w.alive[i] || !depletionAt(w, w.x[i], w.y[i])) continue;
+		let amount = Math.min(w.mass[i], DEPLETION_BURN * dt);
+		if (w.mass[i] - amount < w.MIN_MASS) amount = w.mass[i];
+		const f = amount / w.mass[i];
+		const r = w.r[i] * f;
+		const g = w.g[i] * f;
+		const b = w.b[i] * f;
+		w.r[i] -= r;
+		w.g[i] -= g;
+		w.b[i] -= b;
+		spawnQuark(w.x[i], w.y[i], w.vx[i], w.vy[i], r, g, b);
+		w.syncCircle(i);
+	}
 }
 
 function clearanceOK(w, x, y) {
@@ -790,6 +844,12 @@ function stepFlux(w, dt) {
 	nucCd -= dt;
 	updateNebulae(dt);
 	updateQuarks(w, dt);
+	depletionScanT += dt;
+	if (depletionScanT >= DEPLETION_SCAN) {
+		updateDepletionField(w, 1 - Math.exp(-depletionScanT / DEPLETION_RELAX));
+		depletionScanT = 0;
+	}
+	burnDepletedCircles(w, dt);
 	triggerNebulae(w, dt);
 	triggerVacuum(w, dt);
 	updatePending(dt);
@@ -854,6 +914,9 @@ function resetFlux(w, seed = 0x51f15e) {
 	seedNebula(w, 0);
 	seedNebula(w, 1);
 	seedNebula(w, 2);
+	depletionScanT = 0;
+	depletionField.fill(0);
+	updateDepletionField(w, 1);
 }
 
 if (typeof module !== 'undefined') module.exports = flux;

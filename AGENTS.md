@@ -59,11 +59,11 @@ getObj().data().action()
 
 - keep this map updated when ownership changes:
 	main.js — owns boot, loop, and wiring only.
-	world.js — owns circle SoA pool, arena walls, symbols, left-half color symbol regime, continuous collisions.
+	world.js — owns circle SoA pool, arena walls, zone interaction rules, and continuous collisions.
 	engine.js — owns R generator, G charge, B% propellant speed cap, impulse launch.
 	controls.js — owns cursor aim, hold/dblclick mouse state, wheel, -=[]\ keys.
 	predict.js — owns wall-bounced trajectories and swept circle intersections.
-	flux.js — owns annihilation quarks, quark density field, nebula rings, homing, delayed pair nucleation.
+	flux.js — owns quarks, density and depletion fields, depletion burn, nebula rings, homing, delayed pair nucleation.
 	render.js — owns canvas 2D camera, circles, telegraphs, trajectories, flux visuals.
 	hud.js — owns #ui_panel burn-speed, propellant RGB mix, game speed, and flux seek checkbox DOM controls.
 	settings.js — owns #set_panel tunable registry, clipboard token export, reset-to-defaults.

@@ -210,6 +210,11 @@ for (let s = 0; s < 600; s++) {
 	}
 }
 assert(maxRing > dockBefore, 'seek-mode docking never grew the ring');
+// The original slot can evaporate or be reused during the ten-second run.
+docked = -1;
+for (let i = 0; i < flux.MAX_QUARKS; i++) {
+	if (flux.qstate[i] === flux.Q_RING && flux.qneb[i] === k) { docked = i; break; }
+}
 assert(docked >= 0, 'no ring quark found after seek-mode run');
 assert(flux.qband[docked] >= 0 && flux.qband[docked] <= 1, 'docked band slot out of range');
 const ddx = flux.qx[docked] - flux.nx[k];

@@ -15,7 +15,7 @@ const DASH_CUR = [4, 6];
 const DASH_LAUNCH = [8, 5];
 const DASH_PROP = [3, 5];
 const DASH_CHORD = [3, 3];
-const HIT_COLORS = ['', '#38e889', '#ff5263', '#ffbe3b'];
+const HIT_COLORS = ['', '#38e889', '#ff5263', '#ffbe3b', '#aab5c8'];
 
 const BG_COLOR = '#080a10';
 const GRID_COLOR = '#101522';
@@ -338,9 +338,28 @@ function updateCamera(w) {
 	render.camY += (ty - render.camY) * 0.14;
 }
 
-function drawArenaGrid(ctx, arenaW, arenaH) {
+function drawArenaGrid(ctx, w, fl) {
+	const arenaW = w.arenaW;
+	const arenaH = w.arenaH;
 	ctx.fillStyle = COLOR_HALF_TINT;
 	ctx.fillRect(0, 0, arenaW * 0.5, arenaH);
+	ctx.fillStyle = 'rgba(48, 166, 180, 0.09)';
+	ctx.beginPath();
+	ctx.arc(arenaW, arenaH * 0.5, w.hueZoneRadius(), HALF_PI, HALF_PI * 3);
+	ctx.closePath();
+	ctx.fill();
+	if (fl) {
+		const cols = 48;
+		const rows = 32;
+		const cw = arenaW / cols;
+		const ch = arenaH / rows;
+		ctx.fillStyle = 'rgba(210, 105, 65, 0.07)';
+		for (let y = 0; y < rows; y++) {
+			for (let x = 0; x < cols; x++) {
+				if (fl.depletionAt(w, (x + 0.5) * cw, (y + 0.5) * ch)) ctx.fillRect(x * cw, y * ch, cw, ch);
+			}
+		}
+	}
 	ctx.strokeStyle = GRID_COLOR;
 	ctx.lineWidth = 1;
 	ctx.beginPath();
@@ -360,6 +379,9 @@ function drawArenaGrid(ctx, arenaW, arenaH) {
 	ctx.beginPath();
 	ctx.moveTo(arenaW * 0.5, 0);
 	ctx.lineTo(arenaW * 0.5, arenaH);
+	ctx.stroke();
+	ctx.beginPath();
+	ctx.arc(arenaW, arenaH * 0.5, w.hueZoneRadius(), HALF_PI, HALF_PI * 3);
 	ctx.stroke();
 	ctx.setLineDash(DASH_SOLID);
 
@@ -402,7 +424,8 @@ function drawCircle(ctx, w, i, eng) {
 		}
 	}
 
-	const glyph = w.inColorHalf(x) ? COLOR_GLYPHS[w.dominantChannel(w.r[i], w.g[i], w.b[i])] : GLYPHS[w.sym[i]];
+	const zone = w.zoneAt(x, y);
+	const glyph = zone === w.ZONE_C ? null : zone === w.ZONE_B ? COLOR_GLYPHS[w.dominantChannel(w.r[i], w.g[i], w.b[i])] : GLYPHS[w.sym[i]];
 	if (!glyph || rad < 3.5) return;
 	ctx.strokeStyle = glyphDark[i] ? INK_DARK : INK_LIGHT;
 	ctx.lineWidth = Math.max(1.6, rad * 0.12);
@@ -550,7 +573,8 @@ function drawHitSet(ctx, w, hits, shipRad, horizon, priAlpha, secAlpha) {
 		ctx.fill();
 
 		if (k !== 0) continue;
-		const glyph = GLYPHS[w.sym[targ]];
+		const zone = w.zoneAt(tx, ty);
+		const glyph = zone === w.ZONE_C ? null : zone === w.ZONE_B ? COLOR_GLYPHS[w.dominantChannel(w.r[targ], w.g[targ], w.b[targ])] : GLYPHS[w.sym[targ]];
 		if (glyph && tr >= 5) {
 			ctx.lineWidth = Math.max(1.4, tr * 0.1);
 			glyph(ctx, tx, ty, tr);
@@ -590,7 +614,7 @@ function drawFrame(w, eng, pred, fx) {
 	const oy = (render.viewH * 0.5 - render.camY * render.zoom) * dpr;
 	ctx.setTransform(z, 0, 0, z, ox, oy);
 
-	drawArenaGrid(ctx, w.arenaW, w.arenaH);
+	drawArenaGrid(ctx, w, fx);
 	drawFogLayer(w, fx);
 	drawFluxCrisp(ctx, fx);
 	drawTrajectories(ctx, pred);

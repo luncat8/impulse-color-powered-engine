@@ -1,5 +1,5 @@
-// owns: arena geometry, circle SoA pool, inertial motion, symbol polarity, continuous overlap collisions
-// edit for: circle physics, wall bounce, absorption and annihilation rules, left-half color symbol regime
+// owns: arena geometry, circle SoA pool, inertial motion, zone-based polarity, continuous overlap collisions
+// edit for: circle physics, wall bounce, absorption and annihilation rules, symbol and color zone rules
 
 const MAX_CIRCLES = 256;
 const SYM_NONE = 0;
@@ -14,6 +14,17 @@ const SYM_BLUE = 6;
 const OPPOSITE = Int8Array.of(-1, 2, 1, 4, 3, 6, 5);
 // Left-half color regime: dominant channel picks the symbol, G is neutral
 const COLOR_SYM = Uint8Array.of(SYM_RED, SYM_NONE, SYM_BLUE);
+
+const ZONE_A = 0;
+const ZONE_B = 1;
+const ZONE_C = 2;
+const REL_INERT = -2;
+const REL_OPPOSITE = -1;
+const REL_OWN = 0;
+const REL_FIRST = 1;
+const REL_SECOND = 2;
+const REL_NEUTRAL = 3;
+const HUE_SAT_MIN = 0.15;
 
 const MIN_MASS = 0.05;
 const RAD_SCALE = 4.2;
@@ -32,6 +43,7 @@ const world = {
 	SYM_RED,
 	SYM_BLUE,
 	OPPOSITE,
+	ZONE_A, ZONE_B, ZONE_C, REL_INERT, REL_OPPOSITE, REL_OWN, REL_FIRST, REL_SECOND, REL_NEUTRAL, HUE_SAT_MIN,
 	MIN_MASS,
 	RAD_SCALE,
 	arenaW: 2400,
@@ -50,12 +62,14 @@ const world = {
 	alive: new Uint8Array(MAX_CIRCLES),
 	onAnnihilate() {},
 	onDust() {},
+	isDepleted() { return false; },
 	reset: resetWorld,
 	spawn: spawnCircle,
 	syncCircle,
 	clampInsideArena,
 	dominantChannel,
 	inColorHalf,
+	zoneAt, hueZoneRadius, colorHue, relationFor, firstWins,
 	symFor,
 	symOf,
 	step: stepWorld
@@ -67,6 +81,58 @@ function dominantChannel(r, g, b) {
 
 function inColorHalf(x) {
 	return x < world.arenaW * 0.5;
+}
+
+function hueZoneRadius() {
+	return Math.min(world.arenaW, world.arenaH) * 0.2;
+}
+
+function zoneAt(x, y) {
+	const dx = x - world.arenaW;
+	const dy = y - world.arenaH * 0.5;
+	const radius = hueZoneRadius();
+	if (dx * dx + dy * dy <= radius * radius) return ZONE_C;
+	return inColorHalf(x) ? ZONE_B : ZONE_A;
+}
+
+function colorHue(r, g, b) {
+	const hi = Math.max(r, g, b);
+	const lo = Math.min(r, g, b);
+	const delta = hi - lo;
+	if (hi <= 0 || delta / hi < HUE_SAT_MIN) return -1;
+	let h = hi === r ? (g - b) / delta : hi === g ? 2 + (b - r) / delta : 4 + (r - g) / delta;
+	if (h < 0) h += 6;
+	return h * 60;
+}
+
+function relationFor(r1, g1, b1, sym1, r2, g2, b2, sym2, x, y) {
+	if (world.isDepleted(x, y)) return REL_NEUTRAL;
+	const zone = zoneAt(x, y);
+	if (zone === ZONE_C) {
+		const h1 = colorHue(r1, g1, b1);
+		const h2 = colorHue(r2, g2, b2);
+		if (h1 < 0 || h2 < 0) return REL_INERT;
+		const diff = Math.abs(h1 - h2);
+		const angle = Math.min(diff, 360 - diff);
+		return angle > 120 ? REL_OPPOSITE : angle > 45 ? REL_NEUTRAL : REL_OWN;
+	}
+	const a = zone === ZONE_B ? COLOR_SYM[dominantChannel(r1, g1, b1)] : sym1;
+	const b = zone === ZONE_B ? COLOR_SYM[dominantChannel(r2, g2, b2)] : sym2;
+	if (OPPOSITE[a] === b) return REL_OPPOSITE;
+	if (a === b && a !== SYM_NONE) return REL_OWN;
+	if (a !== SYM_NONE && b === SYM_NONE) return REL_FIRST;
+	if (a === SYM_NONE && b !== SYM_NONE) return REL_SECOND;
+	return REL_NEUTRAL;
+}
+
+function firstWins(rel, firstMass, secondMass, firstPlayer, secondPlayer) {
+	if (rel === REL_FIRST) return true;
+	if (rel === REL_SECOND) return false;
+	if (rel === REL_OWN) {
+		if (firstPlayer) return true;
+		if (secondPlayer) return false;
+	}
+	return firstMass >= secondMass;
 }
 
 function symFor(r, g, b, sym, x) {
@@ -160,20 +226,9 @@ function bounceWalls(i) {
 	}
 }
 
-function pickAbsorbWinner(i, j, si, sj) {
-	if (si === sj && si !== SYM_NONE) {
-		if (i === world.playerIdx) return i;
-		if (j === world.playerIdx) return j;
-		return world.mass[i] >= world.mass[j] ? i : j;
-	}
-	if ((si === SYM_NONE) !== (sj === SYM_NONE)) {
-		return si !== SYM_NONE ? i : j;
-	}
-	return world.mass[i] >= world.mass[j] ? i : j;
-}
 
-function resolveAbsorption(i, j, si, sj, pen, dt) {
-	const win = pickAbsorbWinner(i, j, si, sj);
+function resolveAbsorption(i, j, rel, pen, dt) {
+	const win = firstWins(rel, world.mass[i], world.mass[j], i === world.playerIdx, j === world.playerIdx) ? i : j;
 	const lose = win === i ? j : i;
 	const mLose = world.mass[lose];
 	const mWin = world.mass[win];
@@ -278,15 +333,13 @@ function stepWorld(dt) {
 			const nx = d > 1e-6 ? dx / d : 1;
 			const ny = d > 1e-6 ? dy / d : 0;
 			const pen = rSum - d;
-			// The contact point picks the regime so a pair straddling the midline uses one rule set
+			// A single contact point decides the rule even when circles straddle a boundary.
 			const cx = world.x[i] + nx * (world.rad[i] - pen * 0.5);
-			const si = symOf(i, cx);
-			const sj = symOf(j, cx);
-			if (OPPOSITE[si] === sj) {
-				resolveAnnihilation(i, j, nx, ny, pen, dt);
-			} else {
-				resolveAbsorption(i, j, si, sj, pen, dt);
-			}
+			const cy = world.y[i] + ny * (world.rad[i] - pen * 0.5);
+			const rel = relationFor(world.r[i], world.g[i], world.b[i], world.sym[i], world.r[j], world.g[j], world.b[j], world.sym[j], cx, cy);
+			if (rel === REL_INERT) bounceDisjointPair(i, j, nx, ny, pen);
+			else if (rel === REL_OPPOSITE) resolveAnnihilation(i, j, nx, ny, pen, dt);
+			else resolveAbsorption(i, j, rel, pen, dt);
 		}
 	}
 }

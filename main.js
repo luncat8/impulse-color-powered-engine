@@ -58,10 +58,11 @@ function frameTick(nowMs) {
 	let elapsed = (nowMs - lastMs) * 0.001;
 	lastMs = nowMs;
 	if (elapsed > FIXED_DT * MAX_SUBSTEPS) elapsed = FIXED_DT * MAX_SUBSTEPS;
-	accumSec += elapsed;
+	// Input gestures run on wall time so hold/double-click feel the same at any game speed or paused
+	controls.step(elapsed);
+	accumSec += elapsed * hud.gameSpeed;
 
 	while (accumSec >= FIXED_DT) {
-		controls.step(FIXED_DT);
 		engine.step(world, FIXED_DT);
 		world.step(FIXED_DT);
 		flux.step(world, FIXED_DT);

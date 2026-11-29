@@ -53,8 +53,24 @@ each quark create density around it. + maybe some ring base level. overlapping t
 
 moving quark may create minimal nebulae in clear area.
 
-####
-i suggest add some invisible background noise (Catalyst bias) or seeded noise function with different quarks to add to nebulas so total threshold will be less then now and it will actually spawn. this also made nebula density metaball map more interesting.
+
+ring radius:
+3* quark size * num quarks ** 0.5
+or something like this. inner radius of ring something like 2x less
+
+quarks - move fast.
+in all random dir from generator while burn
+in sides out of collision line while annihilation
+
+think good. this should looks as sci-fi, art, mysterious. not cartoon or cheap magic.
+if we can't draw metaball field due speed on CPU - plan webGL.
+ensure rings has quarks random located, and rotation is reasonable speed, typically fast when some quarks hit it, because quarks fast movement.
+settings ring to have not a fast speed, probably 10x less then quarks speed that form it. but rotation is 1:1 impulse from quarks.
+
+
+#### deferred
+
+some invisible background noise (Catalyst bias) or seeded noise function with different quarks to add to nebulas so total threshold will be less then now and it will actually spawn. this also made nebula density metaball map more interesting.
 
 
 #### checkbox to enable another nebula condensation mode
@@ -63,14 +79,6 @@ quarks move until intersect with same color nebula. nebula accept only same colo
 when nebulas overlaps the overlapping area created mode density of quarks and this cause more probability of condense.
 think what i miss to make it good looking, positioning and interesting.
 
-each captured quark transfers its *tangential* momentum into the nebula's
-
-Nebulae breathe (ring radius grows with mass), drift slowly,
-
-Player-safe clearance and metaball render:
-each quark create density around it. + maybe some ring base level. overlapping this density wit other nebula may spawn circles. player and other existing circles has temporal decrement on the map around it - it visible as metaball subtraction and in these area low spawn probability.
-
-moving quark may create minimal nebulae in clear area.
 
 
 ## implement camera zoom

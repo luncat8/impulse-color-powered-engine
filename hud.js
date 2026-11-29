@@ -1,7 +1,7 @@
-// owns: #ui_panel DOM refs, burn-speed and propellant RGB mix controls, event isolation, dirty-checked sync
+// owns: #ui_panel DOM refs, burn-speed, propellant RGB mix, game speed controls, event isolation, dirty-checked sync
 // edit for: HUD layout bindings, preset ratios, readout formatting
 
-const HUD_SLOTS = 20;
+const HUD_SLOTS = 21;
 const hudCache = new Int32Array(HUD_SLOTS).fill(-999999);
 
 const S_ALIVE = 0;
@@ -24,6 +24,8 @@ const S_PROP_UMAG = 16;
 const S_SHOT_M = 17;
 const S_SHOT_U = 18;
 const S_SEEK = 19;
+const S_SPEED = 20;
+const SPEED_MAX = 4;
 
 const hudDom = {
 	panel: null,
@@ -47,6 +49,9 @@ const hudDom = {
 	preMag: null,
 	preDump: null,
 	seek: null,
+	speed: null,
+	speedVal: null,
+	speedReset: null,
 	swatch: null,
 	propInfo: null,
 	shotInfo: null,
@@ -60,6 +65,7 @@ const hud = {
 	engineRef: null,
 	fluxRef: null,
 	onRestart: null,
+	gameSpeed: 1,
 	writes: 0,
 	init: initHud,
 	resetCache: resetHudCache,
@@ -174,6 +180,15 @@ function onSeekChange(e) {
 	if (hud.fluxRef) hud.fluxRef.seekMode = hudDom.seek.checked;
 }
 
+function onSpeedInput() {
+	hud.gameSpeed = Number(hudDom.speed.value) * 0.01;
+}
+
+function onSpeedReset(e) {
+	releaseFocus(e);
+	hud.gameSpeed = 1;
+}
+
 function initHud(getById, w, eng, fx, onRestart) {
 	hud.worldRef = w;
 	hud.engineRef = eng;
@@ -207,6 +222,9 @@ function initHud(getById, w, eng, fx, onRestart) {
 	hudDom.propInfo = getById('ui_prop_info');
 	hudDom.shotInfo = getById('ui_shot_info');
 	hudDom.restart = getById('ui_restart');
+	hudDom.speed = getById('ui_speed');
+	hudDom.speedVal = getById('ui_speed_val');
+	hudDom.speedReset = getById('ui_speed_reset');
 
 	// Block mousedown/dblclick/wheel/contextmenu from reaching canvas while leaving window mouseup free
 	hudDom.panel.addEventListener('mousedown', stopCanvasLeak);
@@ -227,6 +245,9 @@ function initHud(getById, w, eng, fx, onRestart) {
 	hudDom.preMag.addEventListener('click', onPresetMag);
 	hudDom.preDump.addEventListener('click', onPresetDump);
 	hudDom.restart.addEventListener('click', onRestartClick);
+	hudDom.speed.addEventListener('input', onSpeedInput);
+	hudDom.speed.addEventListener('change', releaseFocus);
+	hudDom.speedReset.addEventListener('click', onSpeedReset);
 
 	if (hudDom.seek) {
 		hudDom.seek.addEventListener('change', onSeekChange);
@@ -318,10 +339,26 @@ function syncGeneratorAndMix(eng) {
 	}
 }
 
+function syncSpeed() {
+	if (hud.gameSpeed < 0) hud.gameSpeed = 0;
+	else if (hud.gameSpeed > SPEED_MAX) hud.gameSpeed = SPEED_MAX;
+	const pct = (hud.gameSpeed * 100 + 0.5) | 0;
+	if (!slotChanged(S_SPEED, pct)) return;
+	hudDom.speed.value = String(pct);
+	hudDom.speedVal.textContent = pct === 0 ? 'pause' : formatHundredths(pct) + 'x';
+}
+
+function formatHundredths(q) {
+	const whole = (q / 100) | 0;
+	const frac = q - whole * 100;
+	return whole + (frac < 10 ? '.0' : '.') + frac;
+}
+
 function syncHud(w, eng) {
 	if (!hudDom.panel) return;
 	syncReservesAndCharge(w, eng);
 	syncGeneratorAndMix(eng);
+	syncSpeed();
 	if (hudDom.seek && hud.fluxRef) {
 		const seek = hud.fluxRef.seekMode ? 1 : 0;
 		if (slotChanged(S_SEEK, seek)) hudDom.seek.checked = seek === 1;

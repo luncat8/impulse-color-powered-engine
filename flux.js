@@ -1,8 +1,8 @@
-// owns: annihilation/exhaust/dust quarks, vacuum flux grid, nebula rings, condensation telegraphs, pair nucleation
+// owns: annihilation/exhaust/dust quarks, quark density field, nebula rings, homing, condensation telegraphs, pair nucleation
 // edit for: quark lifecycle, ring capture/rotation, density thresholds, circle spawning
 
 const MAX_QUARKS = 384;
-const MAX_NEBULAE = 12;
+const MAX_NEBULAE = 24;
 const MAX_PENDING = 3;
 
 const Q_NONE = 0;
@@ -11,12 +11,13 @@ const Q_RING = 2;
 const Q_DOCK = 3;
 
 const QUARK_SIZE = 7;
-const QUARK_DUST = 0.05;
 const Q_SPEED_MIN = 240;
 const Q_SPEED_MAX = 380;
 const EXHAUST_SPEED = 30;
+const Q_MERGE_MASS = 0.3;
+const Q_MERGE_R = 60;
+const Q_MERGE_AGE = 0.3;
 const Q_DRAG = 0.1;
-const DEPOSIT_RATE = 0.45;
 const SPIN_RIM_SPEED = 30;
 const SPIN_RELAX = 1.8;
 const DRIFT_MAX = 14;
@@ -25,15 +26,10 @@ const EVAP_RATE = 0.02;
 const BREATHE_AMP = 0.04;
 const BREATHE_RATE = 0.9;
 
-const FLUX_CELL = 80;
-const GW_MAX = 64;
-const GH_MAX = 40;
-const CELL_CAP = 18;
-const GRID_BLOB_R = 150;
+const QUARK_BLOB_R = 150;
 
 const THRESH = 11;
 const VAC_SCAN_DT = 0.3;
-const VAC_MIN_CELL = 2;
 const CONDENSE_R = 110;
 
 const SHADOW_BASE = 10;
@@ -56,6 +52,9 @@ const NEB_AGE_MIN = 1.0;
 const NEB_RATE = 0.5;
 const NEB_ISOLATION = 180;
 const SEEK_RANGE = 700;
+const HOME_AGE = 5;
+const HOME_RANGE = 3000;
+const SEEK_SPEED_MIN = 60;
 const SEEK_STEER = 2.2;
 const SEEK_SPIRAL = 0.5;
 const DOCK_ENTER = 1.35;
@@ -96,10 +95,6 @@ const nb = new Float64Array(MAX_NEBULAE);
 const nphase = new Float64Array(MAX_NEBULAE);
 const ndom = new Uint8Array(MAX_NEBULAE);
 
-const gR = new Float64Array(GW_MAX * GH_MAX);
-const gG = new Float64Array(GW_MAX * GH_MAX);
-const gB = new Float64Array(GW_MAX * GH_MAX);
-
 const pdx = new Float64Array(MAX_PENDING);
 const pdy = new Float64Array(MAX_PENDING);
 const pt = new Float64Array(MAX_PENDING);
@@ -113,8 +108,6 @@ const psrc = new Int16Array(MAX_PENDING);
 
 const ringScratch = new Int32Array(MAX_QUARKS);
 
-let gw = 30;
-let gh = 20;
 let simT = 0;
 let scanT = 0;
 let nucCd = 0;
@@ -146,12 +139,9 @@ const flux = {
 	seekMode: false,
 	qx, qy, qvx, qvy, qr, qg, qb, qage, qphase, qband, qdockT, qstate, qdom, qneb,
 	nal, nx, ny, nvx, nvy, nang, nspin, nL, nI, nmass, ncount, nr, ng, nb, nphase, ndom,
-	gR, gG, gB,
 	pdx, pdy, pt, pr0, pr1, pmr, pmg, pmb, ppair, psrc,
 	get simT() { return simT; },
 	get np() { return np; },
-	get gw() { return gw; },
-	get gh() { return gh; },
 	ringR,
 	reset: resetFlux,
 	step: stepFlux,
@@ -177,79 +167,54 @@ function kernel(d, R) {
 	return u * u;
 }
 
-function cellIndex(x, y) {
-	let cx = (x / FLUX_CELL) | 0;
-	let cy = (y / FLUX_CELL) | 0;
-	if (cx < 0) cx = 0; else if (cx >= gw) cx = gw - 1;
-	if (cy < 0) cy = 0; else if (cy >= gh) cy = gh - 1;
-	return cy * gw + cx;
-}
-
-function cellSum(ci) {
-	return gR[ci] + gG[ci] + gB[ci];
-}
-
-// The cap is a preference, never a loss: overflow walks to the least-full neighbor
-// so the conservation ledger stays exact even in saturated fog.
-function depositAt(x, y, r, g, b) {
-	let ci = cellIndex(x, y);
-	for (let hop = 0; hop < 9; hop++) {
-		const need = r + g + b;
-		if (need <= 1e-12) return;
-		const room = CELL_CAP - cellSum(ci);
-		const take = room > 0 && need < room ? 1 : room > 0 ? room / need : 0;
-		gR[ci] += r * take;
-		gG[ci] += g * take;
-		gB[ci] += b * take;
-		r -= r * take;
-		g -= g * take;
-		b -= b * take;
-		if (r + g + b <= 1e-12) return;
-		const cx = ci % gw;
-		const cy = (ci / gw) | 0;
-		let best = -1;
-		let bestRoom = -1;
-		for (let dy = -1; dy <= 1; dy++) {
-			const yy = cy + dy;
-			if (yy < 0 || yy >= gh) continue;
-			for (let dx = -1; dx <= 1; dx++) {
-				const xx = cx + dx;
-				if (xx < 0 || xx >= gw) continue;
-				const n = yy * gw + xx;
-				const rm = CELL_CAP - cellSum(n);
-				if (rm > bestRoom) {
-					bestRoom = rm;
-					best = n;
-				}
-			}
-		}
-		if (best < 0 || best === ci) break;
-		ci = best;
-	}
-	gR[ci] += r;
-	gG[ci] += g;
-	gB[ci] += b;
-}
-
-function gridBlob(x, y) {
-	const cx = (x / FLUX_CELL) | 0;
-	const cy = (y / FLUX_CELL) | 0;
+function freeBlob(x, y) {
 	let d = 0;
-	for (let dy = -2; dy <= 2; dy++) {
-		const yy = cy + dy;
-		if (yy < 0 || yy >= gh) continue;
-		for (let dx = -2; dx <= 2; dx++) {
-			const xx = cx + dx;
-			if (xx < 0 || xx >= gw) continue;
-			const ci = yy * gw + xx;
-			const m = cellSum(ci);
-			if (m <= 0) continue;
-			const ddx = (xx + 0.5) * FLUX_CELL - x;
-			const ddy = (yy + 0.5) * FLUX_CELL - y;
-			d += m * kernel(Math.sqrt(ddx * ddx + ddy * ddy), GRID_BLOB_R);
-		}
+	for (let i = 0; i < MAX_QUARKS; i++) {
+		if (qstate[i] !== Q_FREE) continue;
+		const dx = qx[i] - x;
+		const dy = qy[i] - y;
+		d += (qr[i] + qg[i] + qb[i]) * kernel(Math.sqrt(dx * dx + dy * dy), QUARK_BLOB_R);
 	}
 	return d;
+}
+
+// Pool exhaustion never drops matter: the payload rides on the nearest live quark
+function mergeIntoNearest(x, y, vx, vy, r, g, b) {
+	let best = -1;
+	let bestD2 = Infinity;
+	for (let i = 0; i < MAX_QUARKS; i++) {
+		if (qstate[i] === Q_NONE) continue;
+		const dx = qx[i] - x;
+		const dy = qy[i] - y;
+		const d2 = dx * dx + dy * dy + (qstate[i] === Q_RING ? 1e12 : 0);
+		if (d2 < bestD2) {
+			bestD2 = d2;
+			best = i;
+		}
+	}
+	addPayload(best, vx, vy, r, g, b);
+}
+
+function addPayload(i, vx, vy, r, g, b) {
+	const m = r + g + b;
+	const m0 = qr[i] + qg[i] + qb[i];
+	qvx[i] = (qvx[i] * m0 + vx * m) / (m0 + m);
+	qvy[i] = (qvy[i] * m0 + vy * m) / (m0 + m);
+	qr[i] += r;
+	qg[i] += g;
+	qb[i] += b;
+	qdom[i] = dominantOf(qr[i], qg[i], qb[i]);
+	if (qstate[i] === Q_RING) recalcNeb(qneb[i]);
+}
+
+function freshQuarkNear(x, y) {
+	for (let i = 0; i < MAX_QUARKS; i++) {
+		if (qstate[i] !== Q_FREE || qage[i] > Q_MERGE_AGE) continue;
+		const dx = qx[i] - x;
+		const dy = qy[i] - y;
+		if (dx * dx + dy * dy < Q_MERGE_R * Q_MERGE_R) return i;
+	}
+	return -1;
 }
 
 function nebulaBlob(x, y, skip) {
@@ -277,7 +242,7 @@ function shadowAt(w, x, y) {
 }
 
 function densityAt(w, x, y) {
-	return gridBlob(x, y) + nebulaBlob(x, y, -1) - shadowAt(w, x, y);
+	return freeBlob(x, y) + nebulaBlob(x, y, -1) - shadowAt(w, x, y);
 }
 
 function clearanceOK(w, x, y) {
@@ -366,6 +331,7 @@ function releaseQuark(i, k) {
 	qvy[i] = nvy[k] + ca * nspin[k] * d + sa * 8;
 	qstate[i] = Q_FREE;
 	qneb[i] = -1;
+	qage[i] = 0;
 	nL[k] -= d * d * m * nspin[k];
 	recalcNeb(k);
 	if (ncount[k] <= 0) nal[k] = 0;
@@ -376,19 +342,20 @@ function allocQuark() {
 		const i = qCursor;
 		qCursor = (qCursor + 1) % MAX_QUARKS;
 		if (qstate[i] === Q_NONE) return i;
-		// Recycled free quarks hand their remaining mass to the grid before reuse
-		if (qstate[i] === Q_FREE && qage[i] > 4) {
-			depositAt(qx[i], qy[i], qr[i], qg[i], qb[i]);
-			return i;
-		}
 	}
 	return -1;
 }
 
 function spawnQuark(x, y, vx, vy, r, g, b) {
+	// Per-step trickles (sizzle contact, generator burn) grow one fresh quark instead of flooding the pool
+	const host = r + g + b < Q_MERGE_MASS ? freshQuarkNear(x, y) : -1;
+	if (host >= 0) {
+		addPayload(host, vx, vy, r, g, b);
+		return;
+	}
 	const i = allocQuark();
 	if (i < 0) {
-		depositAt(x, y, r, g, b);
+		mergeIntoNearest(x, y, vx, vy, r, g, b);
 		return;
 	}
 	qx[i] = x;
@@ -430,7 +397,7 @@ function onExhaust(x, y, er, eg, eb) {
 }
 
 function onDust(x, y, r, g, b) {
-	if (r + g + b > 0) depositAt(x, y, r, g, b);
+	if (r + g + b > 0) spawnQuark(x, y, 0, 0, r, g, b);
 }
 
 function takeNebulaQuarks(k, target) {
@@ -464,52 +431,41 @@ function takeNebulaQuarks(k, target) {
 	return { r: tr, g: tg, b: tb };
 }
 
-function gridMassInDisc(x, y) {
-	const cx = (x / FLUX_CELL) | 0;
-	const cy = (y / FLUX_CELL) | 0;
-	const span = Math.ceil(CONDENSE_R / FLUX_CELL);
+function freeMassInDisc(x, y) {
 	let avail = 0;
-	for (let dy = -span; dy <= span; dy++) {
-		const yy = cy + dy;
-		if (yy < 0 || yy >= gh) continue;
-		for (let dx = -span; dx <= span; dx++) {
-			const xx = cx + dx;
-			if (xx < 0 || xx >= gw) continue;
-			const cxx = (xx + 0.5) * FLUX_CELL - x;
-			const cyy = (yy + 0.5) * FLUX_CELL - y;
-			if (cxx * cxx + cyy * cyy > CONDENSE_R * CONDENSE_R) continue;
-			avail += cellSum(yy * gw + xx);
-		}
+	for (let i = 0; i < MAX_QUARKS; i++) {
+		if (qstate[i] !== Q_FREE) continue;
+		const dx = qx[i] - x;
+		const dy = qy[i] - y;
+		if (dx * dx + dy * dy <= CONDENSE_R * CONDENSE_R) avail += qr[i] + qg[i] + qb[i];
 	}
 	return avail;
 }
 
-function consumeGridDisc(x, y, f) {
-	const cx = (x / FLUX_CELL) | 0;
-	const cy = (y / FLUX_CELL) | 0;
-	const span = Math.ceil(CONDENSE_R / FLUX_CELL);
+function takeFreeQuarksInDisc(x, y, target) {
+	let removed = 0;
 	let tr = 0;
 	let tg = 0;
 	let tb = 0;
-	for (let dy = -span; dy <= span; dy++) {
-		const yy = cy + dy;
-		if (yy < 0 || yy >= gh) continue;
-		for (let dx = -span; dx <= span; dx++) {
-			const xx = cx + dx;
-			if (xx < 0 || xx >= gw) continue;
-			const cxx = (xx + 0.5) * FLUX_CELL - x;
-			const cyy = (yy + 0.5) * FLUX_CELL - y;
-			if (cxx * cxx + cyy * cyy > CONDENSE_R * CONDENSE_R) continue;
-			const ci = yy * gw + xx;
-			tr += gR[ci] * f;
-			tg += gG[ci] * f;
-			tb += gB[ci] * f;
-			gR[ci] -= gR[ci] * f;
-			gG[ci] -= gG[ci] * f;
-			gB[ci] -= gB[ci] * f;
-		}
+	for (let i = 0; i < MAX_QUARKS && removed < target; i++) {
+		if (qstate[i] !== Q_FREE) continue;
+		const dx = qx[i] - x;
+		const dy = qy[i] - y;
+		if (dx * dx + dy * dy > CONDENSE_R * CONDENSE_R) continue;
+		removed += qr[i] + qg[i] + qb[i];
+		tr += qr[i];
+		tg += qg[i];
+		tb += qb[i];
+		qr[i] = 0;
+		qg[i] = 0;
+		qb[i] = 0;
+		qstate[i] = Q_NONE;
 	}
 	return { r: tr, g: tg, b: tb };
+}
+
+function scatterPayload(x, y, r, g, b) {
+	spawnCone(x, y, 0, FTAU, 0, EXHAUST_SPEED, 0, 0, r, g, b, 2);
 }
 
 function startTelegraph(x, y, mr, mg, mb, src) {
@@ -545,11 +501,11 @@ function spawnPair(slot) {
 	const sym2 = ppair[slot] === 0 ? w.SYM_MINUS : w.SYM_DOWN;
 	const i1 = w.spawn(x + dx * sep, y + dy * sep, dvx + dx * PAIR_DRIFT, dvy + dy * PAIR_DRIFT, hr, hg, hb, sym1);
 	if (i1 < 0) {
-		depositAt(x, y, pmr[slot], pmg[slot], pmb[slot]);
+		scatterPayload(x, y, pmr[slot], pmg[slot], pmb[slot]);
 		return;
 	}
 	const i2 = w.spawn(x - dx * sep, y - dy * sep, dvx - dx * PAIR_DRIFT, dvy - dy * PAIR_DRIFT, hr, hg, hb, sym2);
-	if (i2 < 0) depositAt(x, y, hr, hg, hb);
+	if (i2 < 0) scatterPayload(x, y, hr, hg, hb);
 }
 
 function updatePending(dt) {
@@ -587,8 +543,9 @@ function triggerNebulae(w, dt) {
 		const x = nx[k] + Math.cos(ang) * rr;
 		const y = ny[k] + Math.sin(ang) * rr;
 		if (!clearanceOK(w, x, y)) continue;
-		const overlap = nebulaBlob(nx[k], ny[k], k) + gridBlob(nx[k], ny[k]);
-		const rate = NUC_RATE_A * (1 + overlap / THRESH);
+		const overlap = nebulaBlob(nx[k], ny[k], k) + freeBlob(nx[k], ny[k]);
+		// Heavy rings shed pairs proportionally faster so homing consolidation never hoards matter
+		const rate = NUC_RATE_A * (nmass[k] / PAIR_MIN) * (1 + overlap / THRESH);
 		if (frand() >= rate * dt) continue;
 		const target = Math.min(nmass[k] * PAIR_SHARE, PAIR_MAX);
 		const got = takeNebulaQuarks(k, target);
@@ -606,25 +563,19 @@ function triggerVacuum(w, dt) {
 	let bestD = 0;
 	let bx = 0;
 	let by = 0;
-	for (let cy = 0; cy < gh; cy++) {
-		for (let cx = 0; cx < gw; cx++) {
-			const ci = cy * gw + cx;
-			if (cellSum(ci) < VAC_MIN_CELL) continue;
-			const x = (cx + 0.5) * FLUX_CELL;
-			const y = (cy + 0.5) * FLUX_CELL;
-			const d = densityAt(w, x, y);
-			if (d > bestD) {
-				bestD = d;
-				bx = x;
-				by = y;
-			}
+	for (let i = 0; i < MAX_QUARKS; i++) {
+		if (qstate[i] !== Q_FREE) continue;
+		const d = densityAt(w, qx[i], qy[i]);
+		if (d > bestD) {
+			bestD = d;
+			bx = qx[i];
+			by = qy[i];
 		}
 	}
 	if (bestD < THRESH || !clearanceOK(w, bx, by)) return;
-	const avail = gridMassInDisc(bx, by);
+	const avail = freeMassInDisc(bx, by);
 	if (avail < PAIR_MIN) return;
-	const target = Math.min(PAIR_MAX, avail);
-	const got = consumeGridDisc(bx, by, target / avail);
+	const got = takeFreeQuarksInDisc(bx, by, Math.min(PAIR_MAX, avail));
 	startTelegraph(bx, by, got.r, got.g, got.b, -1);
 }
 
@@ -694,15 +645,19 @@ function tryCaptureCrossing(i) {
 	return false;
 }
 
-function trySeekNebula(i, dt) {
+function trySeekNebula(i, dt, range) {
 	let bestK = -1;
-	let bestD2 = SEEK_RANGE * SEEK_RANGE;
+	let bestD2 = 0;
+	let bestScore = Infinity;
+	// Distance discounted by ring mass: strays consolidate into heavy rings that can nucleate
 	for (let k = 0; k < MAX_NEBULAE; k++) {
 		if (!nal[k] || ndom[k] !== qdom[i]) continue;
 		const dx = nx[k] - qx[i];
 		const dy = ny[k] - qy[i];
 		const d2 = dx * dx + dy * dy;
-		if (d2 < bestD2) {
+		const score = d2 / (1 + nmass[k]);
+		if (d2 < range * range && score < bestScore) {
+			bestScore = score;
 			bestD2 = d2;
 			bestK = k;
 		}
@@ -723,7 +678,7 @@ function trySeekNebula(i, dt) {
 	const side = cross >= 0 ? 1 : -1;
 	const ca = Math.cos(side * SEEK_SPIRAL);
 	const sa = Math.sin(side * SEEK_SPIRAL);
-	const spd = Math.max(40, Math.sqrt(qvx[i] * qvx[i] + qvy[i] * qvy[i]));
+	const spd = Math.max(SEEK_SPEED_MIN, Math.sqrt(qvx[i] * qvx[i] + qvy[i] * qvy[i]));
 	const blend = Math.min(1, SEEK_STEER * dt);
 	qvx[i] += (dx * ca - dy * sa) * spd * blend - qvx[i] * blend;
 	qvy[i] += (dy * ca + dx * sa) * spd * blend - qvy[i] * blend;
@@ -756,9 +711,9 @@ function stepDocking(i, dt) {
 function tryMinimalNebula(w, i, dt) {
 	if (qage[i] < NEB_AGE_MIN || qr[i] + qg[i] + qb[i] < NEB_QUARK_MIN) return;
 	if (frand() >= NEB_RATE * dt) return;
-	if (cellSum(cellIndex(qx[i], qy[i])) > 1) return;
+	// Only same-color rings block founding: different colors may overlap and raise local density
 	for (let k = 0; k < MAX_NEBULAE; k++) {
-		if (!nal[k]) continue;
+		if (!nal[k] || ndom[k] !== qdom[i]) continue;
 		const dx = qx[i] - nx[k];
 		const dy = qy[i] - ny[k];
 		const iso = ringR(k) * 1.5 + NEB_ISOLATION;
@@ -821,25 +776,9 @@ function updateQuarks(w, dt) {
 			qvy[i] = -Math.abs(qvy[i]);
 		}
 		qage[i] += dt;
-		// Circle shadows push the flux out: quarks hold their cargo until clear space
-		const sup = shadowAt(w, qx[i], qy[i]);
-		const scale = sup >= SHADOW_BASE ? 0 : 1 - sup / SHADOW_BASE;
-		if (scale > 0) {
-			const dep = Math.min(1, DEPOSIT_RATE * scale * dt);
-			depositAt(qx[i], qy[i], qr[i] * dep, qg[i] * dep, qb[i] * dep);
-			qr[i] -= qr[i] * dep;
-			qg[i] -= qg[i] * dep;
-			qb[i] -= qb[i] * dep;
-		}
-		if (qr[i] + qg[i] + qb[i] < QUARK_DUST) {
-			depositAt(qx[i], qy[i], qr[i], qg[i], qb[i]);
-			qr[i] = 0;
-			qg[i] = 0;
-			qb[i] = 0;
-			qstate[i] = Q_NONE;
-			continue;
-		}
-		if (flux.seekMode && trySeekNebula(i, dt)) continue;
+		if (flux.seekMode && trySeekNebula(i, dt, SEEK_RANGE)) continue;
+		// Old strays home to any same-color ring so no matter idles invisibly forever
+		if (qage[i] > HOME_AGE && trySeekNebula(i, dt, HOME_RANGE)) continue;
 		if (tryCaptureCrossing(i)) continue;
 		tryMinimalNebula(w, i, dt);
 	}
@@ -904,14 +843,9 @@ function seedNebula(w, idx) {
 function resetFlux(w, seed = 0x51f15e) {
 	fluxWorld = w;
 	fluxRng = seed | 0;
-	gw = Math.min(GW_MAX, Math.max(4, Math.ceil(w.arenaW / FLUX_CELL)));
-	gh = Math.min(GH_MAX, Math.max(4, Math.ceil(w.arenaH / FLUX_CELL)));
 	qstate.fill(Q_NONE);
 	qneb.fill(-1);
 	nal.fill(0);
-	gR.fill(0);
-	gG.fill(0);
-	gB.fill(0);
 	np = 0;
 	simT = 0;
 	scanT = 0;

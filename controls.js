@@ -1,5 +1,5 @@
-// owns: cursor world aim, LMB hold/freeze/double-click state machine, wheel speed, and -=[]\ keys
-// edit for: mouse gesture thresholds, wheel/key step rates, input bindings
+// owns: cursor world aim, shift/pinch zoom, LMB hold/freeze/double-click state machine, wheel speed, and -=[]\ keys
+// edit for: mouse gesture thresholds, wheel/key step rates, zoom routing, input bindings
 
 const HOLD_DELAY_MS = 180;
 const DBLCLICK_MS = 320;
@@ -15,6 +15,7 @@ const controls = {
 	hasPointer: false,
 	screenX: 0,
 	screenY: 0,
+	shiftHeld: false,
 	lmbDown: false,
 	downAtMs: 0,
 	charging: false,
@@ -41,6 +42,7 @@ const controls = {
 };
 
 function resetControls() {
+	controls.shiftHeld = false;
 	controls.lmbDown = false;
 	controls.charging = false;
 	controls.lastClickMs = -1000;
@@ -66,6 +68,9 @@ function onMouseMove(e) {
 	controls.hasPointer = true;
 	controls.screenX = e.clientX;
 	controls.screenY = e.clientY;
+	if (!controls.shiftHeld) return;
+	const ren = controls.renderRef;
+	if (ren) ren.zoomBy(Math.exp(e.movementX * ren.ZOOM_RATE));
 }
 
 function onMouseDown(e) {
@@ -116,6 +121,11 @@ function cancelAimMass() {
 
 function onWheel(e) {
 	e.preventDefault();
+	if (e.ctrlKey) {
+		const ren = controls.renderRef;
+		if (ren && e.deltaY !== 0) ren.zoomBy(Math.exp(-e.deltaY * ren.PINCH_RATE));
+		return;
+	}
 	if (!controls.engineRef || e.deltaY === 0) return;
 	const dir = e.deltaY < 0 ? 1 : -1;
 	controls.engineRef.clampReqSpeed(controls.engineRef.reqSpeed + dir * SPEED_WHEEL_STEP);
@@ -146,6 +156,10 @@ function onKeyDown(e) {
 
 	const code = e.code;
 	const key = e.key;
+	if (code === 'ShiftLeft' || code === 'ShiftRight') {
+		controls.shiftHeld = true;
+		return;
+	}
 	if (code === 'Minus' || key === '-') {
 		e.preventDefault();
 		if (!e.repeat) {
@@ -203,6 +217,10 @@ function onKeyDown(e) {
 function onKeyUp(e) {
 	const code = e.code;
 	const key = e.key;
+	if (code === 'ShiftLeft' || code === 'ShiftRight') {
+		controls.shiftHeld = false;
+		return;
+	}
 	if ((code === 'Minus' || key === '-') && controls.keyMassDir < 0) controls.keyMassDir = 0;
 	else if ((code === 'Equal' || key === '=' || key === '+') && controls.keyMassDir > 0) controls.keyMassDir = 0;
 	else if ((code === 'BracketLeft' || key === '[') && controls.keySpeedDir < 0) controls.keySpeedDir = 0;
@@ -210,6 +228,7 @@ function onKeyUp(e) {
 }
 
 function syncAimDirection() {
+	if (controls.shiftHeld) return;
 	const w = controls.worldRef;
 	const eng = controls.engineRef;
 	const ren = controls.renderRef;

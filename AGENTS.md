@@ -136,7 +136,7 @@ getObj().data().action()
 
 ## current workstream
 
-Active next: `0.4.0-plan.md` (quark flux, nebula rings, metaball field, pair nucleation). Then `0.6.0` (retune: yield 80000, ENGINE_GAIN 8, burn-to-quarks), `0.5.0` (camera zoom), `gui.2.0` (settings panel + ⧉ export). Done: `0.1.0`, `0.2.0`, `gui.1.0`, `0.3.0` (`archive/`).
+Active next: `0.4.0-plan.md` (quark flux, nebula rings, metaball field, pair nucleation). Then `0.6.0` (retune: yield 80000, ENGINE_GAIN 8, burn-to-quarks), `gui.2.0` (settings panel + ⧉ export). Done: `0.1.0`, `0.2.0`, `gui.1.0`, `0.3.0`, `0.5.0` (`archive/`).
 Note: `index.html` binds `window[id]`; use `ui_*` ids for HUD elements and run `node experiments/boot_smoke.js` whenever `index.html` or globals change.
 
 ## housekeeping

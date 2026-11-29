@@ -39,6 +39,10 @@ const INK_LIGHT = '#f3f7ff';
 const GRID_STEP = 200;
 const VIEW_SPAN_W = 1600;
 const VIEW_SPAN_H = 1050;
+const ZOOM_MIN = 0.4;
+const ZOOM_MAX = 8;
+const ZOOM_RATE = 0.0045;
+const PINCH_RATE = 0.0025;
 const BAR_SCALE = 0.45;
 const HALF_PI = Math.PI * 0.5;
 const TAU = Math.PI * 2;
@@ -92,9 +96,18 @@ const render = {
 	camX: 1200,
 	camY: 800,
 	zoom: 1,
+	zoomUser: 1,
+	fitZoom: 1,
+	ZOOM_RATE,
+	PINCH_RATE,
 	camReady: false,
 	init: initRender,
 	resize: resizeRender,
+	zoomBy(f) {
+		const z = render.zoomUser * f;
+		render.zoomUser = z < ZOOM_MIN ? ZOOM_MIN : z > ZOOM_MAX ? ZOOM_MAX : z;
+		render.zoom = render.fitZoom * render.zoomUser;
+	},
 	screenToWorldX(sx) { return render.camX + (sx - render.viewW * 0.5) / render.zoom; },
 	screenToWorldY(sy) { return render.camY + (sy - render.viewH * 0.5) / render.zoom; },
 	draw: drawFrame
@@ -117,7 +130,8 @@ function resizeRender() {
 	render.viewH = h;
 	render.canvas.width = (w * dpr) | 0;
 	render.canvas.height = (h * dpr) | 0;
-	render.zoom = Math.min(w / VIEW_SPAN_W, h / VIEW_SPAN_H);
+	render.fitZoom = Math.min(w / VIEW_SPAN_W, h / VIEW_SPAN_H);
+	render.zoom = render.fitZoom * render.zoomUser;
 }
 
 function syncColorCache(i, r, g, b) {

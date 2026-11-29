@@ -136,7 +136,7 @@ getObj().data().action()
 
 ## current workstream
 
-Active next: `gui.2.0-plan.md` (settings panel + ⧉ export; flux tunables `flux.THRESH`, `flux.CAPTURE_DELAY_MAX`, `flux.SPIN_RIM_SPEED` already exposed on their owners). Deferred with it: catalyst bias noise (`draft.txt` nebula section) and exhaust-velocity inheritance for `onExhaust`. Done: `0.1.0`, `0.2.0`, `gui.1.0`, `0.3.0`, `0.5.0`, `0.5.1`, `0.4.0`, `0.4.1`, `0.6.0`, `gui.1.1`, `0.7.0`, `0.7.1` (`archive/`).
+Active next: `0.8.0-plan-magnetic-engine.md` (charge-powered pull/push on nebulae by color diff, new `magnet.js`) and `0.9.0-plan-tech-tree.md` (continuous research on charge+time: generator efficacy, propulsion power, charge-to-speed efficiency, magnetic engine, shield; slow motion while open; no predefined levels). `gui.2.0-plan.md` (settings panel + ⧉ export; flux tunables `flux.THRESH`, `flux.CAPTURE_DELAY_MAX`, `flux.SPIN_RIM_SPEED` already exposed on their owners) still open. Deferred with gui.2.0: catalyst bias noise (`draft.txt` nebula section) and exhaust-velocity inheritance for `onExhaust`. Done: `0.1.0`, `0.2.0`, `gui.1.0`, `0.3.0`, `0.5.0`, `0.5.1`, `0.4.0`, `0.4.1`, `0.6.0`, `gui.1.1`, `0.7.0`, `0.7.1` (`archive/`).
 Note: `index.html` binds `window[id]`; use `ui_*` ids for HUD elements and run `node experiments/boot_smoke.js` whenever `index.html` or globals change.
 
 ## housekeeping

@@ -59,13 +59,14 @@ getObj().data().action()
 
 - keep this map updated when ownership changes:
 	main.js — owns boot, loop, and wiring only.
-	world.js — owns circle SoA pool, arena walls, zone interaction rules, and continuous collisions.
+	world.js — owns circle SoA pool, arena walls, zone interaction rules (zone-indexed relationIn/symIn, ruleZoneAt incl. Zone D), and continuous collisions.
 	engine.js — owns R generator, G charge, B% propellant speed cap, impulse launch.
 	controls.js — owns cursor aim, hold/dblclick mouse state, wheel, -=[]\ keys.
 	predict.js — owns wall-bounced trajectories and swept circle intersections.
 	flux.js — owns quarks, density and depletion fields, depletion burn, nebula rings, homing, delayed pair nucleation.
 	render.js — owns canvas 2D camera, circles, telegraphs, trajectories, flux visuals.
-	hud.js — owns #ui_panel burn-speed, propellant RGB mix, game speed, and flux seek/ring-quark checkboxes.
+	hud.js — owns #ui_panel current-zone chip and zone tint, burn-speed, propellant RGB mix, game speed, and flux seek/ring-quark checkboxes.
+	help.js — owns #ui_help drawer: zone titles/blurbs, rule diagrams derived from world.relationIn, open/close, current-zone mark.
 	settings.js — owns #set_panel tunable registry, clipboard token export, reset-to-defaults.
 - new code goes to its owner, never appended "because the file is already there". no owner exists -> new file + header + map entry.
 - Keep files under ~600 lines where practical. Go beyond that only with a reason
@@ -136,7 +137,7 @@ getObj().data().action()
 
 ## current workstream
 
-Active next: `0.8.0-plan-magnetic-engine.md` (charge-powered pull/push on nebulae by color diff, new `magnet.js`) and `0.9.0-plan-tech-tree.md` (continuous research on charge+time: generator efficacy, propulsion power, charge-to-speed efficiency, magnetic engine, shield; slow motion while open; no predefined levels). `gui.2.0-plan.md` (settings panel + ⧉ export; flux tunables `flux.THRESH`, `flux.CAPTURE_DELAY_MAX`, `flux.SPIN_RIM_SPEED` already exposed on their owners) still open. Deferred with gui.2.0: catalyst bias noise (`draft.txt` nebula section) and exhaust-velocity inheritance for `onExhaust`. Done: `0.1.0`, `0.2.0`, `gui.1.0`, `0.3.0`, `0.5.0`, `0.5.1`, `0.4.0`, `0.4.1`, `0.6.0`, `gui.1.1`, `0.7.0`, `0.7.1` (`archive/`).
+Active next: `0.8.0-plan-magnetic-engine.md` (charge-powered pull/push on nebulae by color diff, new `magnet.js`) and `0.9.0-plan-tech-tree.md` (continuous research on charge+time: generator efficacy, propulsion power, charge-to-speed efficiency, magnetic engine, shield; slow motion while open; no predefined levels). `gui.2.0-plan.md` (settings panel + ⧉ export; flux tunables `flux.THRESH`, `flux.CAPTURE_DELAY_MAX`, `flux.SPIN_RIM_SPEED` already exposed on their owners) still open. Deferred with gui.2.0: catalyst bias noise (`draft.txt` nebula section) and exhaust-velocity inheritance for `onExhaust`. Done: `0.1.0`, `0.2.0`, `gui.1.0`, `0.3.0`, `0.5.0`, `0.5.1`, `0.4.0`, `0.4.1`, `0.6.0`, `gui.1.1`, `0.7.0`, `0.7.1`, `gui.3.0` (`archive/`).
 Note: `index.html` binds `window[id]`; use `ui_*` ids for HUD elements and run `node experiments/boot_smoke.js` whenever `index.html` or globals change.
 
 ## housekeeping

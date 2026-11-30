@@ -1,7 +1,7 @@
-// owns: #ui_panel DOM refs, burn-speed, propellant RGB mix, game speed controls, event isolation, dirty-checked sync
+// owns: #ui_panel DOM refs, current-zone chip and tint, burn-speed, propellant RGB mix, game speed controls, event isolation, dirty-checked sync
 // edit for: HUD layout bindings, preset ratios, readout formatting
 
-const HUD_SLOTS = 22;
+const HUD_SLOTS = 23;
 const hudCache = new Int32Array(HUD_SLOTS).fill(-999999);
 
 const S_ALIVE = 0;
@@ -26,10 +26,14 @@ const S_SHOT_U = 18;
 const S_SEEK = 19;
 const S_SPEED = 20;
 const S_RING_D = 21;
+const S_ZONE = 22;
+const ZONE_PANEL_CLASS = ['z0', 'z1', 'z2', 'z3'];
 const SPEED_MAX = 4;
 
 const hudDom = {
 	panel: null,
+	zone: null,
+	zoneName: null,
 	mass: null,
 	rBar: null,
 	rVal: null,
@@ -66,6 +70,7 @@ const hud = {
 	worldRef: null,
 	engineRef: null,
 	fluxRef: null,
+	helpRef: null,
 	onRestart: null,
 	gameSpeed: 1,
 	writes: 0,
@@ -187,6 +192,11 @@ function onRingQuarksChange(e) {
 	if (hud.fluxRef) hud.fluxRef.countRingQuarks = hudDom.ringQuarks.checked;
 }
 
+function onZoneClick(e) {
+	releaseFocus(e);
+	hud.helpRef.toggle();
+}
+
 function onSpeedInput() {
 	hud.gameSpeed = Number(hudDom.speed.value) * 0.01;
 }
@@ -196,15 +206,18 @@ function onSpeedReset(e) {
 	hud.gameSpeed = 1;
 }
 
-function initHud(getById, w, eng, fx, onRestart) {
+function initHud(getById, w, eng, fx, onRestart, hp) {
 	hud.worldRef = w;
 	hud.engineRef = eng;
 	hud.fluxRef = fx || null;
 	hud.onRestart = onRestart || null;
+	hud.helpRef = hp || null;
 	resetHudCache();
 
 	hudDom.panel = getById('ui_panel');
 	if (!hudDom.panel) return;
+	hudDom.zone = getById('ui_zone');
+	hudDom.zoneName = getById('ui_zone_name');
 	hudDom.mass = getById('ui_mass');
 	hudDom.rBar = getById('ui_r_bar');
 	hudDom.rVal = getById('ui_r_val');
@@ -256,6 +269,7 @@ function initHud(getById, w, eng, fx, onRestart) {
 	hudDom.speed.addEventListener('input', onSpeedInput);
 	hudDom.speed.addEventListener('change', releaseFocus);
 	hudDom.speedReset.addEventListener('click', onSpeedReset);
+	if (hud.helpRef) hudDom.zone.addEventListener('click', onZoneClick);
 
 	if (hudDom.seek && hud.fluxRef) {
 		hudDom.seek.addEventListener('change', onSeekChange);
@@ -366,8 +380,19 @@ function formatHundredths(q) {
 	return whole + (frac < 10 ? '.0' : '.') + frac;
 }
 
+function syncZone(w) {
+	const p = w.playerIdx;
+	const zone = w.ruleZoneAt(w.x[p], w.y[p]);
+	if (!slotChanged(S_ZONE, zone)) return;
+	hudDom.panel.className = ZONE_PANEL_CLASS[zone];
+	if (!hud.helpRef) return;
+	hudDom.zoneName.textContent = hud.helpRef.zoneTitle(zone);
+	hud.helpRef.markZone(zone);
+}
+
 function syncHud(w, eng) {
 	if (!hudDom.panel) return;
+	syncZone(w);
 	syncReservesAndCharge(w, eng);
 	syncGeneratorAndMix(eng);
 	syncSpeed();

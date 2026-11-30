@@ -117,6 +117,9 @@ in ship panel add current zone name
 
 on click open help drawer with zones list and list visual representation of rules: e.g. circle with R + circle G = result after annihilation
 
+it visually show how color subtracted from both.
+with color bars or with sectors or animated reaction with changing colors
+
 
 #### deferred
 

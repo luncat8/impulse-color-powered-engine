@@ -63,10 +63,10 @@ getObj().data().action()
 	engine.js — owns R generator, G charge, B% propellant speed cap, impulse launch.
 	controls.js — owns cursor aim, hold/dblclick mouse state, wheel, -=[]\ keys.
 	predict.js — owns wall-bounced trajectories and swept circle intersections.
-	flux.js — owns quarks, density and depletion fields, depletion burn, nebula rings, homing, delayed pair nucleation.
+	flux.js — owns quarks, quark-density and circle-halo (matter) fields, depletion with actor self-exclusion, depletion burn, nebula rings, homing, delayed pair nucleation.
 	render.js — owns canvas 2D camera, circles, telegraphs, trajectories, flux visuals.
 	hud.js — owns #ui_panel current-zone chip and zone tint, burn-speed, propellant RGB mix, game speed, and flux seek/ring-quark checkboxes.
-	help.js — owns #ui_help drawer: zone titles/blurbs, rule diagrams derived from world.relationIn, open/close, current-zone mark.
+	help.js — owns #ui_help drawer: zone titles/blurbs, rule diagrams (orb + RGB channel bars, animated subtraction, hue wheel) derived from world.relationIn, open/close, current-zone mark.
 	settings.js — owns #set_panel tunable registry, clipboard token export, reset-to-defaults.
 - new code goes to its owner, never appended "because the file is already there". no owner exists -> new file + header + map entry.
 - Keep files under ~600 lines where practical. Go beyond that only with a reason

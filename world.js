@@ -22,6 +22,8 @@ const HUE_SECTOR_SYM = Uint8Array.of(SYM_NONE, SYM_PLUS, SYM_UP, SYM_MINUS, SYM_
 const ZONE_A = 0;
 const ZONE_B = 1;
 const ZONE_C = 2;
+// Zone D is not a region: low quark density overrides whichever geometric zone lies under it
+const ZONE_D = 3;
 const REL_INERT = -2;
 const REL_OPPOSITE = -1;
 const REL_OWN = 0;
@@ -47,7 +49,7 @@ const world = {
 	SYM_RED,
 	SYM_BLUE,
 	OPPOSITE,
-	ZONE_A, ZONE_B, ZONE_C, REL_INERT, REL_OPPOSITE, REL_OWN, REL_FIRST, REL_SECOND, REL_NEUTRAL, HUE_SAT_MIN, HUE_SECTOR_SYM,
+	ZONE_A, ZONE_B, ZONE_C, ZONE_D, REL_INERT, REL_OPPOSITE, REL_OWN, REL_FIRST, REL_SECOND, REL_NEUTRAL, HUE_SAT_MIN, HUE_SECTOR_SYM,
 	MIN_MASS,
 	RAD_SCALE,
 	arenaW: 2400,
@@ -73,8 +75,8 @@ const world = {
 	clampInsideArena,
 	dominantChannel,
 	inColorHalf,
-	zoneAt, hueZoneRadius, colorHue, hueSector, relationFor, firstWins,
-	symFor,
+	zoneAt, ruleZoneAt, hueZoneRadius, colorHue, hueSector, relationIn, relationFor, firstWins,
+	symIn, symFor,
 	symOf,
 	step: stepWorld
 };
@@ -115,9 +117,12 @@ function hueSector(r, g, b) {
 	return h < 0 ? -1 : ((h + 45) % 360) / 90 | 0;
 }
 
-function relationFor(r1, g1, b1, sym1, r2, g2, b2, sym2, x, y) {
-	if (world.isDepleted(x, y)) return REL_NEUTRAL;
-	const zone = zoneAt(x, y);
+function ruleZoneAt(x, y) {
+	return world.isDepleted(x, y) ? ZONE_D : zoneAt(x, y);
+}
+
+function relationIn(zone, r1, g1, b1, sym1, r2, g2, b2, sym2) {
+	if (zone === ZONE_D) return REL_NEUTRAL;
 	if (zone === ZONE_C) {
 		const s1 = hueSector(r1, g1, b1);
 		const s2 = hueSector(r2, g2, b2);
@@ -125,13 +130,17 @@ function relationFor(r1, g1, b1, sym1, r2, g2, b2, sym2, x, y) {
 		const d = (s1 - s2 + 4) % 4;
 		return d === 0 ? REL_OWN : d === 2 ? REL_OPPOSITE : REL_NEUTRAL;
 	}
-	const a = zone === ZONE_B ? COLOR_SYM[dominantChannel(r1, g1, b1)] : sym1;
-	const b = zone === ZONE_B ? COLOR_SYM[dominantChannel(r2, g2, b2)] : sym2;
+	const a = symIn(zone, r1, g1, b1, sym1);
+	const b = symIn(zone, r2, g2, b2, sym2);
 	if (OPPOSITE[a] === b) return REL_OPPOSITE;
 	if (a === b && a !== SYM_NONE) return REL_OWN;
 	if (a !== SYM_NONE && b === SYM_NONE) return REL_FIRST;
 	if (a === SYM_NONE && b !== SYM_NONE) return REL_SECOND;
 	return REL_NEUTRAL;
+}
+
+function relationFor(r1, g1, b1, sym1, r2, g2, b2, sym2, x, y) {
+	return relationIn(ruleZoneAt(x, y), r1, g1, b1, sym1, r2, g2, b2, sym2);
 }
 
 function firstWins(rel, firstMass, secondMass, firstPlayer, secondPlayer) {
@@ -144,10 +153,13 @@ function firstWins(rel, firstMass, secondMass, firstPlayer, secondPlayer) {
 	return firstMass >= secondMass;
 }
 
-function symFor(r, g, b, sym, x, y) {
-	const zone = zoneAt(x, y);
+function symIn(zone, r, g, b, sym) {
 	if (zone === ZONE_C) return HUE_SECTOR_SYM[hueSector(r, g, b) + 1];
 	return zone === ZONE_B ? COLOR_SYM[dominantChannel(r, g, b)] : sym;
+}
+
+function symFor(r, g, b, sym, x, y) {
+	return symIn(zoneAt(x, y), r, g, b, sym);
 }
 
 function symOf(i, x, y) {

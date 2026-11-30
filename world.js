@@ -22,7 +22,8 @@ const HUE_SECTOR_SYM = Uint8Array.of(SYM_NONE, SYM_PLUS, SYM_UP, SYM_MINUS, SYM_
 const ZONE_A = 0;
 const ZONE_B = 1;
 const ZONE_C = 2;
-// Zone D is not a region: low quark density overrides whichever geometric zone lies under it
+// Zone D is not a region: low sustained density (quark field plus one halo unit per nearby
+// circle) overrides whichever geometric zone lies under it
 const ZONE_D = 3;
 const REL_INERT = -2;
 const REL_OPPOSITE = -1;
@@ -117,8 +118,10 @@ function hueSector(r, g, b) {
 	return h < 0 ? -1 : ((h + 45) % 360) / 90 | 0;
 }
 
-function ruleZoneAt(x, y) {
-	return world.isDepleted(x, y) ? ZONE_D : zoneAt(x, y);
+// skip1/skip2 name the acting circles so a query never counts their own halos: the environment,
+// not the matter an actor carries, decides whether it is depleted
+function ruleZoneAt(x, y, skip1 = -1, skip2 = -1) {
+	return world.isDepleted(x, y, skip1, skip2) ? ZONE_D : zoneAt(x, y);
 }
 
 function relationIn(zone, r1, g1, b1, sym1, r2, g2, b2, sym2) {
@@ -139,8 +142,8 @@ function relationIn(zone, r1, g1, b1, sym1, r2, g2, b2, sym2) {
 	return REL_NEUTRAL;
 }
 
-function relationFor(r1, g1, b1, sym1, r2, g2, b2, sym2, x, y) {
-	return relationIn(ruleZoneAt(x, y), r1, g1, b1, sym1, r2, g2, b2, sym2);
+function relationFor(r1, g1, b1, sym1, r2, g2, b2, sym2, x, y, skip1 = -1, skip2 = -1) {
+	return relationIn(ruleZoneAt(x, y, skip1, skip2), r1, g1, b1, sym1, r2, g2, b2, sym2);
 }
 
 function firstWins(rel, firstMass, secondMass, firstPlayer, secondPlayer) {
@@ -358,7 +361,7 @@ function stepWorld(dt) {
 			// A single contact point decides the rule even when circles straddle a boundary.
 			const cx = world.x[i] + nx * (world.rad[i] - pen * 0.5);
 			const cy = world.y[i] + ny * (world.rad[i] - pen * 0.5);
-			const rel = relationFor(world.r[i], world.g[i], world.b[i], world.sym[i], world.r[j], world.g[j], world.b[j], world.sym[j], cx, cy);
+			const rel = relationFor(world.r[i], world.g[i], world.b[i], world.sym[i], world.r[j], world.g[j], world.b[j], world.sym[j], cx, cy, i, j);
 			if (rel === REL_INERT) bounceDisjointPair(i, j, nx, ny, pen);
 			else if (rel === REL_OPPOSITE) resolveAnnihilation(i, j, nx, ny, pen, dt);
 			else resolveAbsorption(i, j, rel, pen, dt);

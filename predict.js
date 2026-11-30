@@ -179,7 +179,7 @@ function findFirstImpact(shipPath, targPath, rSum) {
 }
 
 function classifyEncounter(w, sr, sg, sb, mShip, j, hx, hy) {
-	const rel = w.relationFor(sr, sg, sb, w.sym[w.playerIdx], w.r[j], w.g[j], w.b[j], w.sym[j], hx, hy);
+	const rel = w.relationFor(sr, sg, sb, w.sym[w.playerIdx], w.r[j], w.g[j], w.b[j], w.sym[j], hx, hy, w.playerIdx, j);
 	if (rel === w.REL_INERT) return HIT_INERT;
 	if (rel === w.REL_OPPOSITE) return HIT_ANNIHILATE;
 	return w.firstWins(rel, mShip, w.mass[j], true, false) ? HIT_ABSORB : HIT_DANGER;

@@ -17,7 +17,7 @@ const flux = sandbox.__flux;
 const engine = sandbox.__engine;
 world.onAnnihilate = flux.onAnnihilate;
 world.onDust = flux.onDust;
-world.isDepleted = (x, y) => flux.depletionAt(world, x, y);
+world.isDepleted = (x, y, skip1, skip2) => flux.depletedAt(world, x, y, skip1, skip2);
 engine.onExhaust = flux.onExhaust;
 sandbox.__main.seedArena();
 

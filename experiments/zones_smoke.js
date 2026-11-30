@@ -94,7 +94,7 @@ flux.reset(w, 123);
 flux.qstate.fill(flux.Q_NONE);
 flux.nal.fill(0);
 flux.depletionField.fill(0);
-w.isDepleted = (x, y) => flux.depletionAt(w, x, y);
+w.isDepleted = (x, y, skip1, skip2) => flux.depletedAt(w, x, y, skip1, skip2);
 assert.equal(rel(rgb(0), rgb(180)), w.REL_NEUTRAL, 'D overrides even opposite hues with largest wins');
 assert(!w.firstWins(w.REL_NEUTRAL, 4, 8, true, false), 'D must favor the larger circle over the player');
 assert.equal(rel([1, 1, 1], rgb(180)), w.REL_NEUTRAL, 'D overrides inert hues');
@@ -114,7 +114,7 @@ flux.step(w, dt);
 assert.equal(w.mass[0], mass);
 assert.equal(rel(rgb(0), rgb(180)), w.REL_OPPOSITE, 'C rules return outside D');
 for (let i = 0; i < 31; i++) flux.step(w, dt);
-assert(!flux.depletionAt(w, 100, 100), 'density must relax rather than change instantly');
+assert(!flux.depletedAt(w, 100, 100), 'density must relax rather than change instantly');
 
 // Quark influx changes the sampled boundary gradually, and a last sub-threshold tail is conserved.
 w.reset(2000, 1600);
@@ -123,9 +123,9 @@ flux.qstate.fill(flux.Q_NONE);
 flux.nal.fill(0);
 flux.depletionField.fill(0);
 flux.onDust(1000, 800, 8, 0, 0);
-assert(flux.depletionAt(w, 1000, 800));
+assert(flux.depletedAt(w, 1000, 800));
 for (let i = 0; i < 31; i++) flux.step(w, dt);
-assert(!flux.depletionAt(w, 1000, 800), 'quark influx must move the boundary');
+assert(!flux.depletedAt(w, 1000, 800), 'quark influx must move the boundary');
 
 w.reset(2000, 1600);
 flux.reset(w, 456);
@@ -146,20 +146,20 @@ flux.reset(w, 0x51f15e);
 for (let k = 0; k < flux.MAX_NEBULAE; k++) {
 	if (!flux.nal[k]) continue;
 	const R = flux.ringR(k);
-	assert(!flux.depletionAt(w, flux.nx[k], flux.ny[k]), 'seeded nebula center must not be depleted');
+	assert(!flux.depletedAt(w, flux.nx[k], flux.ny[k]), 'seeded nebula center must not be depleted');
 	for (let a = 0; a < 8; a++) {
 		const rx = flux.nx[k] + Math.cos(a * Math.PI * 0.25) * R;
 		const ry = flux.ny[k] + Math.sin(a * Math.PI * 0.25) * R;
-		assert(!flux.depletionAt(w, rx, ry), 'seeded nebula rim must not be depleted');
+		assert(!flux.depletedAt(w, rx, ry), 'seeded nebula rim must not be depleted');
 	}
 }
 flux.countRingQuarks = false;
 for (let k = 0; k < flux.MAX_NEBULAE; k++) {
 	if (!flux.nal[k]) continue;
-	assert(flux.depletionAt(w, flux.nx[k], flux.ny[k]), 'excluding ring quarks must leave quark-free rings depleted');
+	assert(flux.depletedAt(w, flux.nx[k], flux.ny[k]), 'excluding ring quarks must leave quark-free rings depleted');
 }
 flux.countRingQuarks = true;
-assert(!flux.depletionAt(w, flux.nx[0], flux.ny[0]), 're-enabling ring quarks must clear D inside nebula rings');
+assert(!flux.depletedAt(w, flux.nx[0], flux.ny[0]), 're-enabling ring quarks must clear D inside nebula rings');
 
 // Small off-grid ring (between field samples) still clears D when ring quarks are counted.
 flux.qstate.fill(flux.Q_NONE);
@@ -186,6 +186,58 @@ for (let i = 0; i < 3; i++) {
 }
 flux.depletionField.fill(0);
 for (let s = 0; s < 360; s++) flux.step(w, dt);
-assert(!flux.depletionAt(w, 833, 733), 'small off-grid ring quarks must prevent depletion at the ring');
+assert(!flux.depletedAt(w, 833, 733), 'small off-grid ring quarks must prevent depletion at the ring');
 
-console.log('zones_smoke=ok hue_thresholds=ok prediction=ok depletion_rgb=ok field_relax=ok ring_quarks=ok');
+// Matter field: every circle bakes one halo unit, actors exclude themselves, and the map stays
+// mostly geometric (the seed must not regress into "only D on the map").
+w.reset(2400, 1600);
+flux.reset(w, 789);
+flux.qstate.fill(flux.Q_NONE);
+flux.nal.fill(0);
+flux.depletionField.fill(0);
+w.playerIdx = w.spawn(1200, 800, 0, 0, 4, 3, 3, w.SYM_PLUS, 0);
+for (let s = 0; s < 31; s++) flux.step(w, dt);
+assert(flux.matterValueAt(w, 1200, 800) > 0.8, 'a circle must bake one halo unit around itself');
+assert(!flux.depletedAt(w, 1200, 800, -1, -1), 'the map must read a circle halo as sustained density');
+assert(flux.depletedAt(w, 1200, 800, 0, -1), 'excluding own halo must leave a lone circle depleted');
+assert.equal(w.ruleZoneAt(1200, 800, 0, -1), w.ZONE_D, 'lone-circle chip must read D in a void');
+assert.equal(w.ruleZoneAt(1200, 800), w.ZONE_A, 'full-field map view must not read D inside a halo');
+let dMap = 0;
+let seedN = 7;
+const rnd = () => (seedN = (seedN * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+for (let gy = 0; gy < 6; gy++) for (let gx = 0; gx < 8; gx++) {
+	const x = 150 + gx * 300 + rnd() * 120;
+	const y = 130 + gy * 260 + rnd() * 120;
+	w.spawn(x, y, 0, 0, 2 + rnd() * 2, 2 + rnd() * 2, 2 + rnd() * 2, w.SYM_PLUS);
+}
+for (let s = 0; s < 31; s++) flux.step(w, dt);
+for (let gy = 0; gy < 16; gy++) for (let gx = 0; gx < 16; gx++) {
+	if (flux.depletedAt(w, (gx + 0.5) / 16 * w.arenaW, (gy + 0.5) / 16 * w.arenaH, -1, -1)) dMap++;
+}
+assert(dMap < 102, `populated map must stay dominated by A/B/C, got D=${dMap}/256 cells`);
+
+// Huddled small circles shield each other's centers and stop burning; a lone one keeps burning.
+w.reset(2400, 1600);
+flux.reset(w, 790);
+flux.qstate.fill(flux.Q_NONE);
+flux.nal.fill(0);
+flux.depletionField.fill(0);
+const h1 = w.spawn(1900, 800, 0, 0, 1, 1, 1, w.SYM_PLUS, 0);
+const h2 = w.spawn(1918, 800, 0, 0, 1, 1, 1, w.SYM_PLUS, 1);
+const loner = w.spawn(300, 1400, 0, 0, 1.2, 2, 1.2, w.SYM_PLUS, 2);
+for (let s = 0; s < 31; s++) flux.step(w, dt);
+const huddleMass = w.mass[h1] + w.mass[h2];
+const lonerMass = w.mass[loner];
+for (let s = 0; s < 120; s++) flux.step(w, dt);
+assert(Math.abs(w.mass[h1] + w.mass[h2] - huddleMass) < 1e-9, 'huddled circles must not burn while the neighbour halo sustains them');
+assert(w.mass[loner] < lonerMass - 0.1, 'a lone circle in a void must burn into quarks');
+
+// Zone D rules reach only isolated pairs: the environment, not the pair itself, decides.
+const dA = w.spawn(900, 1300, 0, 0, 6, 2, 2, w.SYM_PLUS, 3);
+const dB = w.spawn(940, 1300, 0, 0, 2, 2, 6, w.SYM_MINUS, 4);
+assert.equal(w.relationFor(w.r[dA], w.g[dA], w.b[dA], w.sym[dA], w.r[dB], w.g[dB], w.b[dB], w.sym[dB], 920, 1300, dA, dB), w.REL_NEUTRAL, 'an isolated pair must meet Zone D merge rules in a void');
+flux.onDust(920, 1300, 8, 0, 0);
+for (let s = 0; s < 31; s++) flux.step(w, dt);
+assert.equal(w.relationFor(w.r[dA], w.g[dA], w.b[dA], w.sym[dA], w.r[dB], w.g[dB], w.b[dB], w.sym[dB], 920, 1300, dA, dB), w.REL_OPPOSITE, 'quark-sustained environment must restore A/B rules for the same pair');
+
+console.log('zones_smoke=ok hue_thresholds=ok prediction=ok depletion_rgb=ok field_relax=ok ring_quarks=ok matter_halos=ok');

@@ -147,25 +147,104 @@ html, body {
 	display: flex;
 	align-items: center;
 	gap: 5px;
-	min-height: 32px;
+	min-height: 46px;
+}
+.unit {
+	display: inline-flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 3px;
 }
 .orb {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
 	flex: none;
+	overflow: hidden;
 	border-radius: 50%;
 	box-shadow: inset 0 0 0 1px rgba(6, 8, 14, 0.55);
 	font-weight: bold;
 	font-size: 11px;
+	width: var(--d0);
+	height: var(--d0);
+	background: var(--c0);
 }
-.orb.dark { color: #090c14; }
-.orb.light { color: #f3f7ff; }
+.cbar {
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+	width: 34px;
+}
+.cbar i {
+	display: block;
+	height: 3px;
+	border-radius: 1.5px;
+	width: var(--w0);
+}
+.cbar .br { background: #ff4d5e; }
+.cbar .bg { background: #38e889; }
+.cbar .bb { background: #4da6ff; }
+.play .cbar i {
+	width: var(--w1);
+	transition: width 0.7s ease 0.18s;
+}
+.play .cbar i:nth-child(2) { transition-delay: 0.26s; }
+.play .cbar i:nth-child(3) { transition-delay: 0.34s; }
+.play .orb {
+	width: var(--d1);
+	height: var(--d1);
+	background: var(--c1);
+	transition: width 0.7s ease 0.18s, height 0.7s ease 0.18s, background 0.7s ease 0.18s;
+}
+.unit.out {
+	opacity: 0;
+	transform: scale(0.5);
+}
+.play .unit.out {
+	opacity: 1;
+	transform: none;
+	transition: opacity 0.4s ease 0.62s, transform 0.4s ease 0.62s;
+}
+.play .unit.gone {
+	opacity: 0;
+	transition: opacity 0.3s ease 0.6s;
+}
+.play .spark {
+	animation: sparkpop 0.8s ease 0.45s 2;
+}
+@keyframes sparkpop {
+	0% { transform: scale(0.3); opacity: 0.15; }
+	45% { transform: scale(1.6); opacity: 1; }
+	100% { transform: scale(1); opacity: 1; }
+}
+.play .unit.loop .cbar i {
+	animation: drainloop 2.2s ease-in-out infinite alternate;
+}
+@keyframes drainloop {
+	from { width: var(--w0); }
+	to { width: var(--w1); }
+}
+.wheelrow {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 5px 0;
+}
+.wheel {
+	width: 74px;
+	height: 74px;
+	flex: none;
+}
+.wheelcap {
+	color: #8fa3c7;
+	font-size: 10px;
+}
 .op {
 	color: #7d91b5;
 	font-size: 12px;
 }
 .spark {
+	display: inline-block;
 	color: #ffe28a;
 	font-size: 14px;
 	text-shadow: 0 0 6px #ffcf4a;

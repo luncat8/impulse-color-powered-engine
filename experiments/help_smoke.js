@@ -48,6 +48,17 @@ assert(bRule.includes('R 5 · G 0 · B 0') && bRule.includes('R 0 · G 1 · B 4'
 const neutralRule = help.ruleHtml({ zone: world.ZONE_B, a: [2, 1, 1, 0], b: [2, 6, 2, 0] });
 assert(neutralRule.includes('R 4 · G 7 · B 3') && neutralRule.includes('>G</span>'), 'R absorbs neutral G and turns G-dominant');
 
+const orbCount = body.split('class="orb').length - 1;
+const barCount = body.split('class="cbar"').length - 1;
+assert(orbCount === barCount && orbCount > 30, `every orb must carry channel bars, got ${orbCount}/${barCount}`);
+assert(body.includes('class="wheel"'), 'zone C must render the hue-sector wheel');
+let drains = 0;
+for (const m of body.matchAll(/--w0:([\d.]+)%;--w1:([\d.]+)%/g)) {
+	if (Number(m[1]) > Number(m[2]) + 0.5) drains++;
+}
+assert(drains >= 20, `annihilation and losers must drain bars on both sides, got ${drains} shrinking segments`);
+assert(body.split('class="unit in loop"').length - 1 === 1, 'zone D burn row must loop its drain');
+
 const zoneName = domMap.get('ui_zone_name');
 const panel = domMap.get('ui_panel');
 const drawer = domMap.get('ui_help');
@@ -69,9 +80,9 @@ for (let f = 0; f < 20; f++) hud.sync(world, engine);
 assert(hud.writes === before, 'zone sync must be churn-free when unchanged');
 
 domMap.get('ui_zone').emit('click');
-assert(help.isOpen && drawer.className === 'open cur3', 'zone chip click must open the drawer');
+assert(help.isOpen && drawer.className === 'open play cur3', 'zone chip click must open the drawer with the drain playing');
 for (const fn of keyListeners) fn({ key: 'Escape' });
-assert(!help.isOpen && drawer.className === 'cur3', 'Escape must close the drawer');
+assert(!help.isOpen && drawer.className === 'cur3', 'Escape must close the drawer and stop the play state');
 domMap.get('ui_zone').emit('click');
 domMap.get('ui_help_close').emit('click');
 assert(!help.isOpen, 'close button must close the drawer');

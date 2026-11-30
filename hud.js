@@ -382,7 +382,7 @@ function formatHundredths(q) {
 
 function syncZone(w) {
 	const p = w.playerIdx;
-	const zone = w.ruleZoneAt(w.x[p], w.y[p]);
+	const zone = w.ruleZoneAt(w.x[p], w.y[p], p, -1);
 	if (!slotChanged(S_ZONE, zone)) return;
 	hudDom.panel.className = ZONE_PANEL_CLASS[zone];
 	if (!hud.helpRef) return;

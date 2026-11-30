@@ -54,6 +54,8 @@ const depEdgeX = new Float64Array(4);
 const depEdgeY = new Float64Array(4);
 const depSegs = new Float64Array(2048 * 4);
 const depLayer = { canvas: null, ctx: null, sig: NaN };
+let depRowA = new Float64Array(DEP_COLS);
+let depRowB = new Float64Array(DEP_COLS);
 const VIEW_SPAN_W = 1600;
 const VIEW_SPAN_H = 1050;
 const ZOOM_MIN = 0.4;
@@ -367,6 +369,11 @@ function syncDepLayer(w, fl) {
 	const thresh = fl.DEPLETION_THRESHOLD;
 	let sig = w.arenaW * 31 + w.arenaH * 17 + thresh * 997;
 	for (let i = 0; i < f.length; i++) sig = sig * 1.0003 + f[i] * (i + 1);
+	// Circle halos ride on the field, so moved circles must repaint the amber layer too
+	for (let i = 0; i < w.MAX_CIRCLES; i++) {
+		if (!w.alive[i]) continue;
+		sig = sig * 1.0003 + w.x[i] * (i + 7) + w.y[i] * (i + 11);
+	}
 	if (!depLayer.canvas) {
 		depLayer.canvas = document.createElement('canvas');
 		depLayer.canvas.width = DEP_COLS;
@@ -382,7 +389,7 @@ function syncDepLayer(w, fl) {
 	for (let y = 0; y < DEP_ROWS; y++) {
 		const wy = (y + 0.5) / DEP_ROWS * w.arenaH;
 		for (let x = 0; x < DEP_COLS; x++) {
-			const val = fl.depletionValueAt(w, (x + 0.5) / DEP_COLS * w.arenaW, wy);
+			const val = fl.densityValueAt(w, (x + 0.5) / DEP_COLS * w.arenaW, wy, -1, -1);
 			if (val >= thresh) continue;
 			c.globalAlpha = 0.045 + 0.075 * (1 - Math.max(0, val) / thresh);
 			c.fillRect(x, y, 1, 1);
@@ -400,23 +407,25 @@ function pushDepSeg(n, ea, eb) {
 	return n + 1;
 }
 
+function depNodeValue(w, fl, gx, gy) {
+	return fl.densityValueAt(w, gx * w.arenaW / (DEP_COLS - 1), gy * w.arenaH / (DEP_ROWS - 1), -1, -1);
+}
+
 function collectDepletionSegs(w, fl) {
-	const cols = fl.DEPLETION_COLS;
-	const rows = fl.DEPLETION_ROWS;
-	const f = fl.depletionField;
 	const thresh = fl.DEPLETION_THRESHOLD;
-	const cw = w.arenaW / (cols - 1);
-	const ch = w.arenaH / (rows - 1);
+	const cw = w.arenaW / (DEP_COLS - 1);
+	const ch = w.arenaH / (DEP_ROWS - 1);
 	let n = 0;
-	for (let gy = 0; gy < rows - 1; gy++) {
+	for (let gx = 0; gx < DEP_COLS; gx++) depRowA[gx] = depNodeValue(w, fl, gx, 0);
+	for (let gy = 0; gy < DEP_ROWS - 1; gy++) {
+		for (let gx = 0; gx < DEP_COLS; gx++) depRowB[gx] = depNodeValue(w, fl, gx, gy + 1);
 		const y0 = gy * ch;
 		const y1 = y0 + ch;
-		for (let gx = 0; gx < cols - 1; gx++) {
-			const i = gy * cols + gx;
-			const v00 = f[i];
-			const v10 = f[i + 1];
-			const v01 = f[i + cols];
-			const v11 = f[i + cols + 1];
+		for (let gx = 0; gx < DEP_COLS - 1; gx++) {
+			const v00 = depRowA[gx];
+			const v10 = depRowA[gx + 1];
+			const v01 = depRowB[gx];
+			const v11 = depRowB[gx + 1];
 			const mask = (v00 < thresh ? 1 : 0) | (v10 < thresh ? 2 : 0) | (v11 < thresh ? 4 : 0) | (v01 < thresh ? 8 : 0);
 			if (mask === 0 || mask === 15) continue;
 			const x0 = gx * cw;
@@ -443,6 +452,9 @@ function collectDepletionSegs(w, fl) {
 			}
 			n = pushDepSeg(n, MS_A[mask], MS_B[mask]);
 		}
+		const t = depRowA;
+		depRowA = depRowB;
+		depRowB = t;
 	}
 	return n;
 }
@@ -480,7 +492,7 @@ function drawDepletionMarks(ctx, w, fl) {
 	}
 	for (let y = GRID_STEP; y < w.arenaH; y += GRID_STEP) {
 		for (let x = GRID_STEP; x < w.arenaW; x += GRID_STEP) {
-			if (!fl.depletionAt(w, x, y)) continue;
+			if (!fl.depletedAt(w, x, y, -1, -1)) continue;
 			ctx.moveTo(x - 3.5, y - 3.5);
 			ctx.lineTo(x + 3.5, y + 3.5);
 			ctx.moveTo(x + 3.5, y - 3.5);

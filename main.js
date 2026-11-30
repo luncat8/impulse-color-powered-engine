@@ -86,7 +86,8 @@ function boot() {
 	world.isDepleted = (x, y) => flux.depletionAt(world, x, y);
 	engine.onExhaust = flux.onExhaust;
 	seedArena();
-	hud.init($, world, engine, flux, restartArena);
+	help.init($, world);
+	hud.init($, world, engine, flux, restartArena, help);
 	requestAnimationFrame(frameTick);
 }
 

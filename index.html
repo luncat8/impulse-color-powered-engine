@@ -20,15 +20,159 @@ html, body {
 	width: 100vw;
 	height: 100vh;
 }
+.z0 { --zc: 126, 162, 222; }
+.z1 { --zc: 182, 132, 236; }
+.z2 { --zc: 64, 200, 212; }
+.z3 { --zc: 240, 156, 56; }
 #ui_panel {
 	position: fixed;
 	top: 10px;
 	left: 10px;
 	width: 226px;
 	padding: 8px 10px;
-	background: rgba(10, 14, 24, 0.8);
-	border: 1px solid rgba(110, 145, 200, 0.24);
+	background: linear-gradient(180deg, rgba(var(--zc), 0.13), rgba(var(--zc), 0) 70px), rgba(10, 14, 24, 0.8);
+	border: 1px solid rgba(var(--zc), 0.55);
 	border-radius: 6px;
+	box-shadow: 0 0 16px rgba(var(--zc), 0.22), inset 3px 0 0 rgba(var(--zc), 0.9);
+	transition: border-color 0.35s, box-shadow 0.35s;
+}
+#ui_zone {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	padding: 1px 7px;
+	background: rgba(var(--zc), 0.16);
+	border-color: rgba(var(--zc), 0.6);
+	border-radius: 9px;
+	color: rgb(var(--zc));
+	font-weight: bold;
+	letter-spacing: 0.03em;
+}
+#ui_zone:hover {
+	background: rgba(var(--zc), 0.3);
+}
+.zdot {
+	display: inline-block;
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: rgb(var(--zc));
+	box-shadow: 0 0 6px rgb(var(--zc));
+}
+.qmark {
+	opacity: 0.7;
+	font-weight: normal;
+}
+#ui_help {
+	position: fixed;
+	top: 0;
+	right: 0;
+	box-sizing: border-box;
+	width: 340px;
+	max-width: 100vw;
+	height: 100%;
+	padding: 10px 12px 18px;
+	overflow-y: auto;
+	background: rgba(9, 12, 20, 0.95);
+	border-left: 1px solid rgba(110, 145, 200, 0.3);
+	box-shadow: -8px 0 24px rgba(0, 0, 0, 0.45);
+	transform: translateX(100%);
+	visibility: hidden;
+	transition: transform 0.22s ease, visibility 0s linear 0.22s;
+}
+#ui_help.open {
+	transform: none;
+	visibility: visible;
+	transition: transform 0.22s ease;
+}
+.help-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin-bottom: 4px;
+	font-weight: bold;
+	letter-spacing: 0.06em;
+}
+#ui_help p {
+	margin: 3px 0;
+	color: #a9b9d6;
+}
+#ui_help p.intro {
+	color: #8fa3c7;
+}
+#ui_help p.where {
+	color: #7d91b5;
+	font-size: 10px;
+	font-style: italic;
+}
+.hz {
+	margin-top: 9px;
+	padding: 6px 8px 4px;
+	border: 1px solid rgba(var(--zc), 0.28);
+	border-left: 3px solid rgba(var(--zc), 0.85);
+	border-radius: 5px;
+	background: rgba(var(--zc), 0.05);
+}
+.hz h3 {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin: 0 0 2px;
+	font-size: 12px;
+	color: rgb(var(--zc));
+}
+.here {
+	display: none;
+	margin-left: auto;
+	padding: 0 5px;
+	border-radius: 7px;
+	background: rgba(var(--zc), 0.25);
+	font-size: 9px;
+	font-weight: normal;
+	color: #f0f6ff;
+}
+.cur0 .z0, .cur1 .z1, .cur2 .z2, .cur3 .z3 {
+	background: rgba(var(--zc), 0.13);
+	box-shadow: 0 0 12px rgba(var(--zc), 0.25);
+}
+.cur0 .z0 .here, .cur1 .z1 .here, .cur2 .z2 .here, .cur3 .z3 .here {
+	display: inline-block;
+}
+.rule {
+	margin: 5px 0;
+	padding-top: 4px;
+	border-top: 1px dashed rgba(var(--zc), 0.18);
+}
+.eq {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	min-height: 32px;
+}
+.orb {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: none;
+	border-radius: 50%;
+	box-shadow: inset 0 0 0 1px rgba(6, 8, 14, 0.55);
+	font-weight: bold;
+	font-size: 11px;
+}
+.orb.dark { color: #090c14; }
+.orb.light { color: #f3f7ff; }
+.op {
+	color: #7d91b5;
+	font-size: 12px;
+}
+.spark {
+	color: #ffe28a;
+	font-size: 14px;
+	text-shadow: 0 0 6px #ffcf4a;
+}
+.cap {
+	color: #8fa3c7;
+	font-size: 10px;
 }
 .sec {
 	margin-top: 7px;
@@ -111,9 +255,10 @@ button:hover {
 </head>
 <body>
 <canvas id="canv"></canvas>
-<div id="ui_panel">
+<div id="ui_panel" class="z0">
 	<div class="row">
 		<span>SHIP</span>
+		<button id="ui_zone" type="button" title="Zones and reactions"><span class="zdot"></span><span id="ui_zone_name">A · Symbols</span><span class="qmark">?</span></button>
 		<span id="ui_mass">0.0</span>
 	</div>
 	<div class="row"><span class="lbl">R</span><div class="trk"><div id="ui_r_bar" class="bar"></div></div><span id="ui_r_val" class="val">0.0</span></div>
@@ -169,9 +314,6 @@ button:hover {
 		<div class="row">
 			<label class="muted"><input id="ui_flux_rings" type="checkbox" checked> count ring quarks in D</label>
 		</div>
-		<div class="row"><span class="muted">A: symbols · B (purple): R⇄B, G neutral</span></div>
-		<div class="row"><span class="muted">C (teal): hue sectors carry symbols · same merge · R⇄C, G⇄M annihilate · gray inert</span></div>
-		<div class="row"><span class="muted">D (amber): slowly changing low quark density · largest wins · all circles burn to quarks</span></div>
 	</div>
 
 	<div class="sec">
@@ -181,12 +323,20 @@ button:hover {
 		</div>
 	</div>
 </div>
+<div id="ui_help">
+	<div class="help-head">
+		<span>ZONES &amp; REACTIONS</span>
+		<button id="ui_help_close" type="button" title="Close [Esc]">✕</button>
+	</div>
+	<div id="ui_help_body"></div>
+</div>
 <script src="world.js"></script>
 <script src="engine.js"></script>
 <script src="flux.js"></script>
 <script src="controls.js"></script>
 <script src="predict.js"></script>
 <script src="render.js"></script>
+<script src="help.js"></script>
 <script src="hud.js"></script>
 <script src="main.js"></script>
 </body>

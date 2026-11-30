@@ -1,5 +1,5 @@
-// owns: annihilation/exhaust/dust quarks, quark density and depletion fields, nebula rings, homing, condensation telegraphs, pair nucleation
-// edit for: quark lifecycle, ring capture/rotation, density thresholds, circle spawning
+// owns: annihilation/exhaust/dust quarks, quark density and matter fields, depletion burn, nebula rings, homing, condensation telegraphs, pair nucleation
+// edit for: quark lifecycle, ring capture/rotation, density thresholds, circle halo field, circle spawning
 
 const MAX_QUARKS = 384;
 const MAX_NEBULAE = 24;
@@ -33,6 +33,14 @@ const DEPLETION_THRESHOLD = 0.5;
 const DEPLETION_BURN = 0.12;
 const DEPLETION_SCAN = 0.5;
 const DEPLETION_RELAX = 5;
+// Each circle feeds one quark-equivalent into its surroundings, regardless of size, so big
+// circles carry the same small oasis as the ship and can still enter and burn inside Zone D
+const MATTER_COLS = 97;
+const MATTER_ROWS = 65;
+const MATTER_UNIT = 1;
+const MATTER_R = 500;
+// Mirrors world.MAX_CIRCLES without a definition-time cross-file read
+const MATTER_SLOTS = 256;
 
 const THRESH = 11;
 const VAC_SCAN_DT = 0.3;
@@ -113,6 +121,9 @@ const ppair = new Uint8Array(MAX_PENDING);
 const psrc = new Int16Array(MAX_PENDING);
 
 const depletionField = new Float64Array(DEPLETION_COLS * DEPLETION_ROWS);
+const matterField = new Float64Array(MATTER_COLS * MATTER_ROWS);
+const matterQx = new Float64Array(MATTER_SLOTS);
+const matterQy = new Float64Array(MATTER_SLOTS);
 
 const ringScratch = new Int32Array(MAX_QUARKS);
 
@@ -147,8 +158,9 @@ const flux = {
 	BREATHE_RATE,
 	TELEGRAPH_T,
 	DEPLETION_COLS, DEPLETION_ROWS, DEPLETION_THRESHOLD, DEPLETION_BURN, depletionField,
+	MATTER_COLS, MATTER_ROWS, MATTER_UNIT, MATTER_R, matterField,
 	depletionValueAt,
-	depletionAt,
+	matterValueAt, matterUnitAt, densityValueAt, depletedAt,
 	seekMode: false,
 	countRingQuarks: true,
 	qx, qy, qvx, qvy, qr, qg, qb, qage, qphase, qband, qdockT, qstate, qdom, qneb,
@@ -275,7 +287,6 @@ function updateDepletionField(w, blend) {
 		for (let x = 0; x < DEPLETION_COLS; x++) {
 			const px = w.arenaW * x / (DEPLETION_COLS - 1);
 			const i = y * DEPLETION_COLS + x;
-			// Circle shadows are excluded: a circle must not create its own depletion zone.
 			const ringD = withRings ? Math.max(quarkBlob(px, py, true), nebulaBlob(px, py, -1)) : 0;
 			const density = quarkBlob(px, py, false) + ringD;
 			depletionField[i] += (density - depletionField[i]) * blend;
@@ -283,27 +294,82 @@ function updateDepletionField(w, blend) {
 	}
 }
 
-function depletionValueAt(w, x, y) {
-	if (!!flux.countRingQuarks !== appliedCountRings) updateDepletionField(w, 1);
-	const gx = Math.max(0, Math.min(DEPLETION_COLS - 1, x / w.arenaW * (DEPLETION_COLS - 1)));
-	const gy = Math.max(0, Math.min(DEPLETION_ROWS - 1, y / w.arenaH * (DEPLETION_ROWS - 1)));
-	const x0 = Math.min(DEPLETION_COLS - 2, Math.floor(gx));
-	const y0 = Math.min(DEPLETION_ROWS - 2, Math.floor(gy));
+// Circle halos bake at scan cadence with their positions snapshotted, so a query can subtract a
+// circle's own baked kernel exactly (bilinear error only) instead of carrying a ghost of it
+function updateMatterField(w) {
+	matterField.fill(0);
+	const cw = w.arenaW / (MATTER_COLS - 1);
+	const ch = w.arenaH / (MATTER_ROWS - 1);
+	for (let i = 0; i < w.MAX_CIRCLES; i++) {
+		if (!w.alive[i]) continue;
+		const cx = w.x[i];
+		const cy = w.y[i];
+		matterQx[i] = cx;
+		matterQy[i] = cy;
+		const gx0 = Math.max(0, Math.ceil((cx - MATTER_R) / cw));
+		const gx1 = Math.min(MATTER_COLS - 1, Math.floor((cx + MATTER_R) / cw));
+		const gy0 = Math.max(0, Math.ceil((cy - MATTER_R) / ch));
+		const gy1 = Math.min(MATTER_ROWS - 1, Math.floor((cy + MATTER_R) / ch));
+		for (let gy = gy0; gy <= gy1; gy++) {
+			const dy = gy * ch - cy;
+			const row = gy * MATTER_COLS;
+			for (let gx = gx0; gx <= gx1; gx++) {
+				const dx = gx * cw - cx;
+				const d = Math.sqrt(dx * dx + dy * dy);
+				if (d >= MATTER_R) continue;
+				const u = 1 - d / MATTER_R;
+				matterField[row + gx] += MATTER_UNIT * u * u;
+			}
+		}
+	}
+}
+
+function gridValueAt(f, cols, rows, w, x, y) {
+	const gx = Math.max(0, Math.min(cols - 1, x / w.arenaW * (cols - 1)));
+	const gy = Math.max(0, Math.min(rows - 1, y / w.arenaH * (rows - 1)));
+	const x0 = Math.min(cols - 2, Math.floor(gx));
+	const y0 = Math.min(rows - 2, Math.floor(gy));
 	const fx = gx - x0;
 	const fy = gy - y0;
-	const i = y0 * DEPLETION_COLS + x0;
-	const a = depletionField[i] * (1 - fx) + depletionField[i + 1] * fx;
-	const b = depletionField[i + DEPLETION_COLS] * (1 - fx) + depletionField[i + DEPLETION_COLS + 1] * fx;
+	const i = y0 * cols + x0;
+	const a = f[i] * (1 - fx) + f[i + 1] * fx;
+	const b = f[i + cols] * (1 - fx) + f[i + cols + 1] * fx;
 	return a * (1 - fy) + b * fy;
 }
 
-function depletionAt(w, x, y) {
-	return depletionValueAt(w, x, y) < flux.DEPLETION_THRESHOLD;
+function depletionValueAt(w, x, y) {
+	if (!!flux.countRingQuarks !== appliedCountRings) updateDepletionField(w, 1);
+	return gridValueAt(depletionField, DEPLETION_COLS, DEPLETION_ROWS, w, x, y);
+}
+
+function matterValueAt(w, x, y) {
+	return gridValueAt(matterField, MATTER_COLS, MATTER_ROWS, w, x, y);
+}
+
+// A queried circle's own halo contribution, evaluated from its baked position
+function matterUnitAt(w, x, y, skip) {
+	if (skip < 0 || skip >= w.MAX_CIRCLES || !w.alive[skip]) return 0;
+	const dx = x - matterQx[skip];
+	const dy = y - matterQy[skip];
+	const d = Math.sqrt(dx * dx + dy * dy);
+	if (d >= MATTER_R) return 0;
+	const u = 1 - d / MATTER_R;
+	return MATTER_UNIT * u * u;
+}
+
+// Depletion seen by the queried circles: skip1/skip2 exclude the actors themselves, so a lone
+// circle in a void still burns and a touching pair still meets Zone D rules
+function densityValueAt(w, x, y, skip1 = -1, skip2 = -1) {
+	return depletionValueAt(w, x, y) + matterValueAt(w, x, y) - matterUnitAt(w, x, y, skip1) - matterUnitAt(w, x, y, skip2);
+}
+
+function depletedAt(w, x, y, skip1 = -1, skip2 = -1) {
+	return densityValueAt(w, x, y, skip1, skip2) < DEPLETION_THRESHOLD;
 }
 
 function burnDepletedCircles(w, dt) {
 	for (let i = 0; i < w.MAX_CIRCLES; i++) {
-		if (!w.alive[i] || !depletionAt(w, w.x[i], w.y[i])) continue;
+		if (!w.alive[i] || !depletedAt(w, w.x[i], w.y[i], i, -1)) continue;
 		let amount = Math.min(w.mass[i], flux.DEPLETION_BURN * dt);
 		if (w.mass[i] - amount < w.MIN_MASS) amount = w.mass[i];
 		const f = amount / w.mass[i];
@@ -870,6 +936,7 @@ function stepFlux(w, dt) {
 	depletionScanT += dt;
 	if (depletionScanT >= DEPLETION_SCAN) {
 		updateDepletionField(w, 1 - Math.exp(-depletionScanT / DEPLETION_RELAX));
+		updateMatterField(w);
 		depletionScanT = 0;
 	}
 	burnDepletedCircles(w, dt);
@@ -881,10 +948,12 @@ function stepFlux(w, dt) {
 function seedNebula(w, idx) {
 	const k = allocNebula();
 	if (k < 0) return;
+	// The middle seed pins to the arena center, hosting the ship spawn inside its live ring
+	const mid = idx === 1;
 	for (let t = 0; t < 8; t++) {
-		const x = w.arenaW * (0.22 + 0.28 * idx) + (frand() - 0.5) * 240;
-		const y = w.arenaH * (0.3 + 0.4 * frand()) + (frand() - 0.5) * 240;
-		if (!clearanceOK(w, x, y)) continue;
+		const x = w.arenaW * (mid ? 0.5 : 0.22 + 0.28 * idx) + (frand() - 0.5) * (mid ? 60 : 240);
+		const y = w.arenaH * (mid ? 0.5 : 0.3 + 0.4 * frand()) + (frand() - 0.5) * (mid ? 60 : 240);
+		if (!mid && !clearanceOK(w, x, y)) continue;
 		nx[k] = x;
 		ny[k] = y;
 		nang[k] = frand() * FTAU;
@@ -946,7 +1015,11 @@ function resetFlux(w, seed = 0x51f15e) {
 	seedNebula(w, 2);
 	depletionScanT = 0;
 	depletionField.fill(0);
+	matterField.fill(0);
+	matterQx.fill(0);
+	matterQy.fill(0);
 	updateDepletionField(w, 1);
+	updateMatterField(w);
 }
 
 if (typeof module !== 'undefined') module.exports = flux;

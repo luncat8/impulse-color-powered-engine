@@ -1,4 +1,4 @@
-// owns: #ui_help drawer — zone legend, contact-rule diagrams, open/close, current-zone mark
+// owns: #ui_help drawer — zone legend, contact-rule diagrams with channel bars and hue wheel, open/close, current-zone mark
 // edit for: zone titles and blurbs, rule example table, drawer behavior
 
 const HELP_ZONES = [
@@ -19,8 +19,8 @@ const HELP_ZONES = [
 	},
 	{
 		key: 'D', name: 'Depletion',
-		where: 'amber hatched patches where quark density runs low; overrides A–C',
-		blurb: 'No annihilation and no symbol privileges: the larger always absorbs. Every circle inside slowly burns into quarks.'
+		where: 'amber voids far from quark clouds, nebula rings and other circles; overrides A–C',
+		blurb: 'No annihilation and no symbol privileges: the larger always absorbs. Every circle inside slowly burns into quarks. Each circle feeds one halo unit back into the field — huddle or ride a quark cloud to stop the burn; your ship carries a unit too.'
 	}
 ];
 
@@ -42,10 +42,14 @@ const HELP_RULES = [
 
 const HELP_SYM_CHAR = ['', '+', '−', '↑', '↓', 'R', 'B'];
 const HELP_RGB_CHAR = ['R', 'G', 'B'];
+const HELP_BAR_CLS = ['br', 'bg', 'bb'];
 const HELP_ORB_SCALE = 5;
 const HELP_ORB_BASE = 6;
-// Indexed by open * 4 + zone so marking never builds strings per frame
-const HELP_CLASS = ['cur0', 'cur1', 'cur2', 'cur3', 'open cur0', 'open cur1', 'open cur2', 'open cur3'];
+const HELP_ZERO = [0, 0, 0, 0];
+const HELP_WHEEL_COLS = ['#ff4d5e', '#38e889', '#22d3d3', '#d84dd8'];
+const HELP_WHEEL_GLYPHS = ['+', '↑', '−', '↓'];
+// Indexed by open * 4 + zone so marking never builds strings per frame; 'play' runs the bar drain
+const HELP_CLASS = ['cur0', 'cur1', 'cur2', 'cur3', 'open play cur0', 'open play cur1', 'open play cur2', 'open play cur3'];
 
 const help = {
 	ZONES: HELP_ZONES,
@@ -76,45 +80,65 @@ function helpGlyph(zone, c) {
 }
 
 // Same normalization and ink threshold as render.syncColorCache, so orbs match the arena
-function helpOrb(zone, c) {
+function helpCss(c) {
+	const hi = Math.max(c[0], c[1], c[2], 1e-9);
+	return '#' + helpHex((255 * c[0] / hi) | 0) + helpHex((255 * c[1] / hi) | 0) + helpHex((255 * c[2] / hi) | 0);
+}
+
+// One orb with its R/G/B channel bars. fc is the post-reaction color: bars and orb animate from
+// c to fc once the drawer gains .play; fc null keeps the unit static. rowMax scales bars within a row.
+function helpUnit(zone, c, fc, rowMax, cls) {
+	const w = help.worldRef;
 	const m = c[0] + c[1] + c[2];
-	if (m < help.worldRef.MIN_MASS) return '';
+	if (m < w.MIN_MASS) return '';
 	const hi = Math.max(c[0], c[1], c[2]);
 	const dr = (255 * c[0] / hi) | 0;
 	const dg = (255 * c[1] / hi) | 0;
 	const db = (255 * c[2] / hi) | 0;
 	const ink = (dr * 299 + dg * 587 + db * 114) > 155000 ? 'dark' : 'light';
-	const d = Math.round(HELP_ORB_SCALE * Math.sqrt(m) + HELP_ORB_BASE);
-	return '<span class="orb ' + ink + '" style="width:' + d + 'px;height:' + d + 'px;background:#' +
-		helpHex(dr) + helpHex(dg) + helpHex(db) + '" title="R ' + c[0] + ' · G ' + c[1] + ' · B ' + c[2] + '">' +
-		helpGlyph(zone, c) + '</span>';
+	const d0 = Math.round(HELP_ORB_SCALE * Math.sqrt(m) + HELP_ORB_BASE);
+	const mf = fc ? fc[0] + fc[1] + fc[2] : m;
+	const d1 = fc ? Math.max(4, Math.round(HELP_ORB_SCALE * Math.sqrt(mf) + HELP_ORB_BASE)) : d0;
+	let bars = '';
+	for (let k = 0; k < 3; k++) {
+		const w0 = Math.min(100, 100 * c[k] / rowMax).toFixed(1);
+		const w1 = fc ? Math.min(100, 100 * fc[k] / rowMax).toFixed(1) : w0;
+		bars += '<i class="' + HELP_BAR_CLS[k] + '" style="--w0:' + w0 + '%;--w1:' + w1 + '%"></i>';
+	}
+	const gone = fc && mf < w.MIN_MASS ? ' gone' : '';
+	return '<span class="unit ' + cls + gone + '"><span class="orb ' + ink + '" style="--d0:' + d0 + 'px;--d1:' + d1 +
+		'px;--c0:' + helpCss(c) + ';--c1:' + (fc ? helpCss(fc) : helpCss(c)) +
+		'" title="R ' + c[0] + ' · G ' + c[1] + ' · B ' + c[2] + '">' + helpGlyph(zone, c) +
+		'</span><span class="cbar">' + bars + '</span></span>';
+}
+
+function rowMaxOf() {
+	let hi = 1e-9;
+	for (let i = 0; i < arguments.length; i++) {
+		const c = arguments[i];
+		for (let k = 0; k < 3; k++) if (c[k] > hi) hi = c[k];
+	}
+	return hi;
+}
+
+function helpShared(a, b) {
+	const ra = [a[0], a[1], a[2], a[3]];
+	const rb = [b[0], b[1], b[2], b[3]];
+	for (let k = 0; k < 3; k++) {
+		const s = Math.min(a[k], b[k]);
+		ra[k] -= s;
+		rb[k] -= s;
+	}
+	return [ra, rb];
 }
 
 function helpOp(ch) {
 	return '<span class="op">' + ch + '</span>';
 }
 
-function annihilateHtml(zone, a, b) {
-	const ar = [0, 0, 0, a[3]];
-	const br = [0, 0, 0, b[3]];
-	for (let k = 0; k < 3; k++) {
-		const s = Math.min(a[k], b[k]);
-		ar[k] = a[k] - s;
-		br[k] = b[k] - s;
-	}
-	return helpOrb(zone, ar) + helpOrb(zone, br) + helpOp('+') + '<span class="spark">✦</span>';
-}
-
-function absorbHtml(zone, rel, a, b) {
-	const w = help.worldRef;
-	const aWins = w.firstWins(rel, a[0] + a[1] + a[2], b[0] + b[1] + b[2], false, false);
-	const sum = [a[0] + b[0], a[1] + b[1], a[2] + b[2], aWins ? a[3] : b[3]];
-	return helpOrb(zone, sum);
-}
-
 function ruleCaption(rel) {
 	const w = help.worldRef;
-	if (rel === w.REL_OPPOSITE) return 'annihilate — shared color bursts into quarks';
+	if (rel === w.REL_OPPOSITE) return 'annihilate — shared color drains from both sides and bursts into quarks';
 	if (rel === w.REL_INERT) return 'inert — bounce, no exchange';
 	if (rel === w.REL_OWN) return 'same symbol — larger absorbs';
 	if (rel === w.REL_FIRST || rel === w.REL_SECOND) return 'symbol absorbs neutral, even when smaller';
@@ -125,20 +149,60 @@ function helpRuleHtml(rule) {
 	const w = help.worldRef;
 	const a = rule.a;
 	const b = rule.b;
-	const rel = w.relationIn(rule.zone, a[0], a[1], a[2], a[3], b[0], b[1], b[2], b[3]);
-	const pair = helpOrb(rule.zone, a) + helpOp(rel === w.REL_INERT ? '↔' : '+') + helpOrb(rule.zone, b);
+	const zone = rule.zone;
+	const rel = w.relationIn(zone, a[0], a[1], a[2], a[3], b[0], b[1], b[2], b[3]);
+	const op = helpOp(rel === w.REL_INERT ? '↔' : '+');
+	let pair;
 	let result = '';
-	if (rel === w.REL_OPPOSITE) result = helpOp('=') + annihilateHtml(rule.zone, a, b);
-	else if (rel !== w.REL_INERT) result = helpOp('=') + absorbHtml(rule.zone, rel, a, b);
+	if (rel === w.REL_OPPOSITE) {
+		const rem = helpShared(a, b);
+		const rowMax = rowMaxOf(a, b);
+		pair = helpUnit(zone, a, rem[0], rowMax, 'in') + op + helpUnit(zone, b, rem[1], rowMax, 'in');
+		result = helpOp('=') + '<span class="spark">✦</span>' +
+			helpUnit(zone, rem[0], null, rowMax, 'out') + helpUnit(zone, rem[1], null, rowMax, 'out');
+	} else if (rel === w.REL_INERT) {
+		const rowMax = rowMaxOf(a, b);
+		pair = helpUnit(zone, a, null, rowMax, 'fix') + op + helpUnit(zone, b, null, rowMax, 'fix');
+	} else {
+		const sum = [a[0] + b[0], a[1] + b[1], a[2] + b[2], 0];
+		const aWins = w.firstWins(rel, a[0] + a[1] + a[2], b[0] + b[1] + b[2], false, false);
+		sum[3] = aWins ? a[3] : b[3];
+		const rowMax = rowMaxOf(a, b, sum);
+		pair = helpUnit(zone, a, aWins ? sum : HELP_ZERO, rowMax, 'in') + op +
+			helpUnit(zone, b, aWins ? HELP_ZERO : sum, rowMax, 'in');
+		result = helpOp('=') + helpUnit(zone, sum, null, rowMax, 'out');
+	}
 	return '<div class="rule"><div class="eq">' + pair + result + '</div><div class="cap">' +
 		(rule.cap || ruleCaption(rel)) + '</div></div>';
 }
 
 function burnRuleHtml() {
 	const big = [5, 3, 2, 0];
-	const small = [2, 1.2, 0.8, 0];
-	return '<div class="rule"><div class="eq">' + helpOrb(3, big) + helpOp('→') + helpOrb(3, small) +
-		helpOp('+') + '<span class="spark">✦</span></div><div class="cap">burns into quarks while inside</div></div>';
+	const small = [3.5, 2.1, 1.4, 0];
+	return '<div class="rule"><div class="eq">' + helpUnit(3, big, small, rowMaxOf(big), 'in loop') +
+		helpOp('→') + '<span class="spark">✦</span></div><div class="cap">burns into quarks while inside</div></div>';
+}
+
+function helpWheelHtml() {
+	const R = 40;
+	let svg = '';
+	for (let s = 0; s < 4; s++) {
+		const a0 = (s * 90 - 45) * Math.PI / 180;
+		const a1 = (s * 90 + 45) * Math.PI / 180;
+		const x0 = (Math.sin(a0) * R).toFixed(2);
+		const y0 = (-Math.cos(a0) * R).toFixed(2);
+		const x1 = (Math.sin(a1) * R).toFixed(2);
+		const y1 = (-Math.cos(a1) * R).toFixed(2);
+		const gx = (Math.sin(s * Math.PI / 2) * R * 0.5).toFixed(2);
+		const gy = (-Math.cos(s * Math.PI / 2) * R * 0.5).toFixed(2);
+		svg += '<path d="M0 0 L' + x0 + ' ' + y0 + ' A' + R + ' ' + R + ' 0 0 1 ' + x1 + ' ' + y1 +
+			' Z" fill="' + HELP_WHEEL_COLS[s] + '"/><text x="' + gx + '" y="' + gy +
+			'" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="bold" fill="#090c14">' +
+			HELP_WHEEL_GLYPHS[s] + '</text>';
+	}
+	svg += '<circle r="7" fill="#2a3140" stroke="#4a5568"/>';
+	return '<div class="wheelrow"><svg class="wheel" viewBox="-46 -46 92 92">' + svg +
+		'</svg><p class="wheelcap">Sectors ±45° around R, G, C, M carry the glyphs. Complements (R⇄C, G⇄M) annihilate, neighbours merge, the gray center is inert.</p></div>';
 }
 
 function zoneSectionHtml(z) {
@@ -148,6 +212,7 @@ function zoneSectionHtml(z) {
 		if (HELP_RULES[i].zone === z) rules += helpRuleHtml(HELP_RULES[i]);
 	}
 	if (z === help.worldRef.ZONE_D) rules += burnRuleHtml();
+	if (z === help.worldRef.ZONE_C) rules = helpWheelHtml() + rules;
 	return '<section class="hz z' + z + '"><h3><span class="zdot"></span>' + helpZoneTitle(z) +
 		'<span class="here">you are here</span></h3><p>' + info.blurb + '</p><p class="where">' + info.where +
 		'</p>' + rules + '</section>';
@@ -155,8 +220,8 @@ function zoneSectionHtml(z) {
 
 function helpIntroHtml() {
 	return '<p class="intro">The zone under a contact point decides what two touching circles do. ' +
-		'Annihilation cancels the color both share, channel by channel; the rest survives. ' +
-		'Absorption drains the loser into the winner. Your ship wins ties between equal symbols.</p>';
+		'Every orb carries its R/G/B bars: annihilation drains the shared channel from both sides at once, ' +
+		'absorption drains the loser into the winner. Your ship wins ties between equal symbols.</p>';
 }
 
 function syncHelpClass() {

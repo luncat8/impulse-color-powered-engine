@@ -35,11 +35,15 @@ const DEPLETION_SCAN = 0.5;
 const DEPLETION_RELAX = 5;
 const DEPLETION_DENSITY_CAP = DEPLETION_THRESHOLD * 4;
 // Each circle feeds one quark-equivalent into its surroundings, regardless of size, so big
-// circles carry the same small oasis as the ship and can still enter and burn inside Zone D
+// circles carry the same small oasis as the ship and can still enter and burn inside Zone D.
+// The 380-unit reach keeps touching neighbours shielded while letting Zone D cover the gaps
+// between circles, so circles pass into depletion instead of walling it off
 const MATTER_COLS = 97;
 const MATTER_ROWS = 65;
 const MATTER_UNIT = 1;
-const MATTER_R = 500;
+const MATTER_R = 380;
+// Halo anchors ease toward their circles with this time constant so Zone D boundaries glide
+const MATTER_RELAX = 2;
 // Mirrors world.MAX_CIRCLES without a definition-time cross-file read
 const MATTER_SLOTS = 256;
 
@@ -126,6 +130,11 @@ const depletionTarget = new Float64Array(DEPLETION_COLS * DEPLETION_ROWS);
 // Stationary virtual particles bake into a grid: no pool overflow or extra RGB matter.
 const antiquarkField = new Float64Array(DEPLETION_COLS * DEPLETION_ROWS);
 const matterField = new Float64Array(MATTER_COLS * MATTER_ROWS);
+// Anchors ease after their circles (EMA); Qx/Qy snapshot what the last bake actually used, so
+// matterUnitAt still subtracts a circle's own kernel exactly
+const matterGlideX = new Float64Array(MATTER_SLOTS);
+const matterGlideY = new Float64Array(MATTER_SLOTS);
+const matterSeen = new Uint8Array(MATTER_SLOTS);
 const matterQx = new Float64Array(MATTER_SLOTS);
 const matterQy = new Float64Array(MATTER_SLOTS);
 
@@ -322,16 +331,35 @@ function relaxDepletionField(dt) {
 	}
 }
 
-// Circle halos bake at scan cadence with their positions snapshotted, so a query can subtract a
+// Halo anchors ease toward their circles so a moved circle's oasis trails it and Zone D
+// boundaries glide instead of teleporting on scan cadence
+function glideMatterHalos(w, dt) {
+	const blend = 1 - Math.exp(-dt / MATTER_RELAX);
+	for (let i = 0; i < w.MAX_CIRCLES; i++) {
+		if (!w.alive[i] || !matterSeen[i]) continue;
+		matterGlideX[i] += (w.x[i] - matterGlideX[i]) * blend;
+		matterGlideY[i] += (w.y[i] - matterGlideY[i]) * blend;
+	}
+}
+
+// Circle halos bake at scan cadence with their anchors snapshotted, so a query can subtract a
 // circle's own baked kernel exactly (bilinear error only) instead of carrying a ghost of it
 function updateMatterField(w) {
 	matterField.fill(0);
 	const cw = w.arenaW / (MATTER_COLS - 1);
 	const ch = w.arenaH / (MATTER_ROWS - 1);
 	for (let i = 0; i < w.MAX_CIRCLES; i++) {
-		if (!w.alive[i]) continue;
-		const cx = w.x[i];
-		const cy = w.y[i];
+		if (!w.alive[i]) {
+			matterSeen[i] = 0;
+			continue;
+		}
+		if (!matterSeen[i]) {
+			matterGlideX[i] = w.x[i];
+			matterGlideY[i] = w.y[i];
+			matterSeen[i] = 1;
+		}
+		const cx = matterGlideX[i];
+		const cy = matterGlideY[i];
 		matterQx[i] = cx;
 		matterQy[i] = cy;
 		const gx0 = Math.max(0, Math.ceil((cx - MATTER_R) / cw));
@@ -957,6 +985,7 @@ function stepFlux(w, dt) {
 	nucCd -= dt;
 	updateNebulae(dt);
 	updateQuarks(w, dt);
+	glideMatterHalos(w, dt);
 	depletionScanT += dt;
 	if (depletionScanT >= DEPLETION_SCAN) {
 		updateDepletionTarget(w);
@@ -1043,6 +1072,9 @@ function resetFlux(w, seed = 0x51f15e) {
 	depletionTarget.fill(0);
 	antiquarkField.fill(0);
 	matterField.fill(0);
+	matterGlideX.fill(0);
+	matterGlideY.fill(0);
+	matterSeen.fill(0);
 	matterQx.fill(0);
 	matterQy.fill(0);
 	updateDepletionTarget(w);

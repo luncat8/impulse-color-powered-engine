@@ -389,6 +389,9 @@ function syncDepLayer(w, fl) {
 	const thresh = fl.DEPLETION_THRESHOLD;
 	let sig = w.arenaW * 31 + w.arenaH * 17 + thresh * 997;
 	for (let i = 0; i < f.length; i++) sig = sig * 1.0003 + f[i] * (i + 1);
+	// Halos glide, so the baked matter field moves the amber boundary without circles moving
+	const mf = fl.matterField;
+	for (let i = 0; i < mf.length; i++) sig = sig * 1.0003 + mf[i] * (i + 2);
 	// Circle halos ride on the field, so moved circles must repaint the amber layer too
 	for (let i = 0; i < w.MAX_CIRCLES; i++) {
 		if (!w.alive[i]) continue;

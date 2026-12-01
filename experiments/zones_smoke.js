@@ -236,6 +236,19 @@ for (let gy = 0; gy < 16; gy++) for (let gx = 0; gx < 16; gx++) {
 }
 assert(dMap < 102, `populated map must stay dominated by A/B/C, got D=${dMap}/256 cells`);
 
+// Halo anchors ease toward their circles (MATTER_RELAX), so a moved circle's oasis trails it
+// instead of teleporting on scan cadence, and Zone D boundaries glide as circles travel.
+w.x[0] = 1500;
+flux.step(w, dt);
+const trail0 = flux.matterValueAt(w, 1200, 800);
+for (let s = 0; s < 30; s++) flux.step(w, dt);
+const trail1 = flux.matterValueAt(w, 1200, 800);
+for (let s = 0; s < 480; s++) flux.step(w, dt);
+assert(trail0 > 0.9, 'halo must not jump away on the first step after a move');
+assert(trail1 < trail0 && trail1 > 0.4, 'halo must ease off the old site over half a second');
+assert(flux.matterValueAt(w, 1200, 800) < trail0 - 0.85, 'halo must converge onto the new site');
+assert(flux.matterValueAt(w, 1500, 800) > 0.8, 'moved circle must bake a full unit at its new site');
+
 // Huddled small circles shield each other's centers and stop burning; a lone one keeps burning.
 w.reset(2400, 1600);
 flux.reset(w, 790);

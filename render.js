@@ -43,6 +43,7 @@ const MIDLINE_COLOR = 'rgba(170, 130, 220, 0.35)';
 const DEPLETION_HEX = '#e89228';
 const DEPLETION_LINE = 'rgba(232, 152, 56, 0.36)';
 const DEPLETION_MARK = 'rgba(232, 152, 56, 0.22)';
+const ANTIQUARK_GLYPH = '#a9b7d4';
 const DEP_COLS = 72;
 const DEP_ROWS = 48;
 const DEP_TICK = 6;
@@ -145,8 +146,27 @@ function drawFogLayer(w, fx) {
 	ctx.globalAlpha = 1;
 }
 
-function drawFluxCrisp(ctx, fx) {
+// Stationary virtual antiquarks left by emissions, drawn at their deposit nodes when enabled
+function drawAntiquarks(ctx, w, fx) {
+	ctx.strokeStyle = ANTIQUARK_GLYPH;
+	ctx.lineWidth = 1.2;
+	for (let gy = 0; gy < fx.DEPLETION_ROWS; gy++) {
+		const py = w.arenaH * gy / (fx.DEPLETION_ROWS - 1);
+		for (let gx = 0; gx < fx.DEPLETION_COLS; gx++) {
+			const v = fx.antiquarkField[gy * fx.DEPLETION_COLS + gx];
+			if (v < 0.05) continue;
+			ctx.globalAlpha = Math.min(0.65, 0.18 + 0.08 * v);
+			ctx.beginPath();
+			ctx.arc(w.arenaW * gx / (fx.DEPLETION_COLS - 1), py, 1.5 + Math.min(4.5, v * 1.5), 0, TAU);
+			ctx.stroke();
+		}
+	}
+	ctx.globalAlpha = 1;
+}
+
+function drawFluxCrisp(ctx, w, fx) {
 	if (!fx) return;
+	if (fx.showAntiquarks) drawAntiquarks(ctx, w, fx);
 	ctx.lineWidth = 1.5;
 	for (let k = 0; k < fx.MAX_NEBULAE; k++) {
 		if (!fx.nal[k]) continue;
@@ -771,7 +791,7 @@ function drawFrame(w, eng, pred, fx) {
 
 	drawArenaGrid(ctx, w, fx);
 	drawFogLayer(w, fx);
-	drawFluxCrisp(ctx, fx);
+	drawFluxCrisp(ctx, w, fx);
 	drawTrajectories(ctx, pred);
 	for (let i = 0; i < w.MAX_CIRCLES; i++) {
 		if (w.alive[i]) drawCircle(ctx, w, i, eng);

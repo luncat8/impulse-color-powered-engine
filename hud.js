@@ -1,7 +1,7 @@
 // owns: #ui_panel DOM refs, current-zone chip and tint, burn-speed, propellant RGB mix, game speed controls, event isolation, dirty-checked sync
 // edit for: HUD layout bindings, preset ratios, readout formatting
 
-const HUD_SLOTS = 23;
+const HUD_SLOTS = 24;
 const hudCache = new Int32Array(HUD_SLOTS).fill(-999999);
 
 const S_ALIVE = 0;
@@ -26,7 +26,8 @@ const S_SHOT_U = 18;
 const S_SEEK = 19;
 const S_SPEED = 20;
 const S_RING_D = 21;
-const S_ZONE = 22;
+const S_ANTI = 22;
+const S_ZONE = 23;
 const ZONE_PANEL_CLASS = ['z0', 'z1', 'z2', 'z3'];
 const SPEED_MAX = 4;
 
@@ -55,6 +56,7 @@ const hudDom = {
 	preDump: null,
 	seek: null,
 	ringQuarks: null,
+	anti: null,
 	speed: null,
 	speedVal: null,
 	speedReset: null,
@@ -192,6 +194,11 @@ function onRingQuarksChange(e) {
 	if (hud.fluxRef) hud.fluxRef.countRingQuarks = hudDom.ringQuarks.checked;
 }
 
+function onAntiChange(e) {
+	releaseFocus(e);
+	if (hud.fluxRef) hud.fluxRef.showAntiquarks = hudDom.anti.checked;
+}
+
 function onZoneClick(e) {
 	releaseFocus(e);
 	hud.helpRef.toggle();
@@ -239,6 +246,7 @@ function initHud(getById, w, eng, fx, onRestart, hp) {
 	hudDom.preDump = getById('ui_pre_dump');
 	hudDom.seek = getById('ui_flux_seek');
 	hudDom.ringQuarks = getById('ui_flux_rings');
+	hudDom.anti = getById('ui_flux_anti');
 	hudDom.swatch = getById('ui_prop_swatch');
 	hudDom.propInfo = getById('ui_prop_info');
 	hudDom.shotInfo = getById('ui_shot_info');
@@ -278,6 +286,10 @@ function initHud(getById, w, eng, fx, onRestart, hp) {
 	if (hudDom.ringQuarks && hud.fluxRef) {
 		hudDom.ringQuarks.addEventListener('change', onRingQuarksChange);
 		hudDom.ringQuarks.checked = !!hud.fluxRef.countRingQuarks;
+	}
+	if (hudDom.anti && hud.fluxRef) {
+		hudDom.anti.addEventListener('change', onAntiChange);
+		hudDom.anti.checked = !!hud.fluxRef.showAntiquarks;
 	}
 
 	syncHud(w, eng);
@@ -403,6 +415,10 @@ function syncHud(w, eng) {
 	if (hudDom.ringQuarks && hud.fluxRef) {
 		const rq = hud.fluxRef.countRingQuarks ? 1 : 0;
 		if (slotChanged(S_RING_D, rq)) hudDom.ringQuarks.checked = rq === 1;
+	}
+	if (hudDom.anti && hud.fluxRef) {
+		const anti = hud.fluxRef.showAntiquarks ? 1 : 0;
+		if (slotChanged(S_ANTI, anti)) hudDom.anti.checked = anti === 1;
 	}
 }
 

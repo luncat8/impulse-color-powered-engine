@@ -166,6 +166,7 @@ const flux = {
 	matterValueAt, matterUnitAt, densityValueAt, depletedAt,
 	seekMode: false,
 	countRingQuarks: true,
+	showAntiquarks: false,
 	qx, qy, qvx, qvy, qr, qg, qb, qage, qphase, qband, qdockT, qstate, qdom, qneb,
 	nal, nx, ny, nvx, nvy, nang, nspin, nL, nI, nmass, ncount, nr, ng, nb, nphase, ndom,
 	pdx, pdy, pt, pr0, pr1, pmr, pmg, pmb, ppair, psrc,

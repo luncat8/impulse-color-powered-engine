@@ -8,6 +8,21 @@ const engine = require('../engine.js');
 const predict = require('../predict.js');
 const dt = 1 / 60;
 
+function incomingCloud(x, y) {
+	const i = flux.qstate.findIndex(st => st === flux.Q_NONE);
+	flux.qstate[i] = flux.Q_FREE;
+	flux.qx[i] = x;
+	flux.qy[i] = y;
+	flux.qvx[i] = 0;
+	flux.qvy[i] = 0;
+	flux.qr[i] = 8;
+	flux.qg[i] = 0;
+	flux.qb[i] = 0;
+	flux.qage[i] = 0;
+	flux.qdom[i] = 0;
+	flux.qneb[i] = -1;
+}
+
 w.reset(2000, 1600);
 const cX = 1950, cY = 800;
 assert.equal(w.zoneAt(300, 800), w.ZONE_B);
@@ -122,10 +137,12 @@ flux.reset(w, 321);
 flux.qstate.fill(flux.Q_NONE);
 flux.nal.fill(0);
 flux.depletionField.fill(0);
-flux.onDust(1000, 800, 8, 0, 0);
+incomingCloud(1000, 800);
 assert(flux.depletedAt(w, 1000, 800));
 for (let i = 0; i < 31; i++) flux.step(w, dt);
-assert(!flux.depletedAt(w, 1000, 800), 'quark influx must move the boundary');
+assert(flux.depletedAt(w, 1000, 800), 'a half-second influx must not erase D');
+for (let i = 0; i < 180; i++) flux.step(w, dt);
+assert(!flux.depletedAt(w, 1000, 800), 'sustained quark influx must eventually move the boundary');
 
 w.reset(2000, 1600);
 flux.reset(w, 456);
@@ -153,13 +170,16 @@ for (let k = 0; k < flux.MAX_NEBULAE; k++) {
 		assert(!flux.depletedAt(w, rx, ry), 'seeded nebula rim must not be depleted');
 	}
 }
+const beforeToggle = flux.depletionValueAt(w, flux.nx[0], flux.ny[0]);
 flux.countRingQuarks = false;
-for (let k = 0; k < flux.MAX_NEBULAE; k++) {
-	if (!flux.nal[k]) continue;
-	assert(flux.depletedAt(w, flux.nx[k], flux.ny[k]), 'excluding ring quarks must leave quark-free rings depleted');
-}
+assert.equal(flux.depletionValueAt(w, flux.nx[0], flux.ny[0]), beforeToggle, 'a toggle/query must not snap the density field');
+for (let s = 0; s < 600; s++) flux.step(w, dt);
+assert(flux.depletionValueAt(w, flux.nx[0], flux.ny[0]) < beforeToggle * 0.6, 'excluding rings must gradually lower their density');
+const withoutRings = flux.depletionValueAt(w, flux.nx[0], flux.ny[0]);
 flux.countRingQuarks = true;
-assert(!flux.depletedAt(w, flux.nx[0], flux.ny[0]), 're-enabling ring quarks must clear D inside nebula rings');
+assert.equal(flux.depletionValueAt(w, flux.nx[0], flux.ny[0]), withoutRings, 're-enabling rings must also remain smooth');
+for (let s = 0; s < 360; s++) flux.step(w, dt);
+assert(!flux.depletedAt(w, flux.nx[0], flux.ny[0]), 'sustained ring density must clear D again');
 
 // Small off-grid ring (between field samples) still clears D when ring quarks are counted.
 flux.qstate.fill(flux.Q_NONE);
@@ -236,8 +256,8 @@ assert(w.mass[loner] < lonerMass - 0.1, 'a lone circle in a void must burn into 
 const dA = w.spawn(900, 1300, 0, 0, 6, 2, 2, w.SYM_PLUS, 3);
 const dB = w.spawn(940, 1300, 0, 0, 2, 2, 6, w.SYM_MINUS, 4);
 assert.equal(w.relationFor(w.r[dA], w.g[dA], w.b[dA], w.sym[dA], w.r[dB], w.g[dB], w.b[dB], w.sym[dB], 920, 1300, dA, dB), w.REL_NEUTRAL, 'an isolated pair must meet Zone D merge rules in a void');
-flux.onDust(920, 1300, 8, 0, 0);
-for (let s = 0; s < 31; s++) flux.step(w, dt);
+incomingCloud(920, 1300);
+for (let s = 0; s < 240; s++) flux.step(w, dt);
 assert.equal(w.relationFor(w.r[dA], w.g[dA], w.b[dA], w.sym[dA], w.r[dB], w.g[dB], w.b[dB], w.sym[dB], 920, 1300, dA, dB), w.REL_OPPOSITE, 'quark-sustained environment must restore A/B rules for the same pair');
 
 console.log('zones_smoke=ok hue_thresholds=ok prediction=ok depletion_rgb=ok field_relax=ok ring_quarks=ok matter_halos=ok');

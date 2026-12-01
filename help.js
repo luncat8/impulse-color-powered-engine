@@ -20,7 +20,7 @@ const HELP_ZONES = [
 	{
 		key: 'D', name: 'Depletion',
 		where: 'amber voids far from quark clouds, nebula rings and other circles; overrides A–C',
-		blurb: 'No annihilation and no symbol privileges: the larger always absorbs. Every circle inside slowly burns into quarks. Each circle feeds one halo unit back into the field — huddle or ride a quark cloud to stop the burn; your ship carries a unit too.'
+		blurb: 'No annihilation and no symbol privileges: the larger always absorbs. Every circle inside slowly burns into quarks. Each circle feeds one halo unit back into the field — huddle or ride a quark cloud to stop the burn; your ship carries a unit too. Quark emissions leave stationary virtual antiquarks behind, countering their density at the source. Antiquarks stay at their birth sites; zone boundaries respond gradually.'
 	}
 ];
 

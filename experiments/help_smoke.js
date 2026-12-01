@@ -2,6 +2,8 @@
 // edit for: zone indicator wiring, help rule table outcome checks
 
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const keyListeners = [];
 global.window = { addEventListener(ev, fn) { if (ev === 'keydown') keyListeners.push(fn); } };
 const world = require('../world.js');
@@ -58,6 +60,14 @@ for (const m of body.matchAll(/--w0:([\d.]+)%;--w1:([\d.]+)%/g)) {
 }
 assert(drains >= 20, `annihilation and losers must drain bars on both sides, got ${drains} shrinking segments`);
 assert(body.split('class="unit in loop"').length - 1 === 1, 'zone D burn row must loop its drain');
+
+const css = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
+for (const name of ['helpchannels', 'helporb', 'helpresult', 'helpgone', 'sparkpop']) {
+	assert(css.includes(`animation: ${name} 5s ease-in-out infinite;`), `${name} must repeat every five seconds`);
+	assert(css.includes(`@keyframes ${name}`), `${name} needs its reset keyframes`);
+}
+assert(!css.includes('transition: width 0.7s'), 'one-shot bar transitions must not override the loop');
+assert(body.includes('antiquarks'), 'D help must explain the stationary compensation');
 
 const zoneName = domMap.get('ui_zone_name');
 const panel = domMap.get('ui_panel');

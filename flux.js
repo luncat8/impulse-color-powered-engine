@@ -1,4 +1,4 @@
-// owns: annihilation/exhaust/dust quarks, quark density and matter fields, depletion burn, nebula rings, homing, condensation telegraphs, pair nucleation
+// owns: annihilation/exhaust/dust quarks, quark/antiquark density and matter fields, depletion burn, nebula rings, homing, condensation telegraphs, pair nucleation
 // edit for: quark lifecycle, ring capture/rotation, density thresholds, circle halo field, circle spawning
 
 const MAX_QUARKS = 384;
@@ -33,6 +33,7 @@ const DEPLETION_THRESHOLD = 0.5;
 const DEPLETION_BURN = 0.12;
 const DEPLETION_SCAN = 0.5;
 const DEPLETION_RELAX = 5;
+const DEPLETION_DENSITY_CAP = DEPLETION_THRESHOLD * 4;
 // Each circle feeds one quark-equivalent into its surroundings, regardless of size, so big
 // circles carry the same small oasis as the ship and can still enter and burn inside Zone D
 const MATTER_COLS = 97;
@@ -121,6 +122,9 @@ const ppair = new Uint8Array(MAX_PENDING);
 const psrc = new Int16Array(MAX_PENDING);
 
 const depletionField = new Float64Array(DEPLETION_COLS * DEPLETION_ROWS);
+const depletionTarget = new Float64Array(DEPLETION_COLS * DEPLETION_ROWS);
+// Stationary virtual particles bake into a grid: no pool overflow or extra RGB matter.
+const antiquarkField = new Float64Array(DEPLETION_COLS * DEPLETION_ROWS);
 const matterField = new Float64Array(MATTER_COLS * MATTER_ROWS);
 const matterQx = new Float64Array(MATTER_SLOTS);
 const matterQy = new Float64Array(MATTER_SLOTS);
@@ -135,7 +139,6 @@ let np = 0;
 let fluxRng = 0x51f15e;
 let fluxWorld = null;
 let depletionScanT = 0;
-let appliedCountRings = true;
 
 const flux = {
 	MAX_QUARKS,
@@ -157,7 +160,7 @@ const flux = {
 	BREATHE_AMP,
 	BREATHE_RATE,
 	TELEGRAPH_T,
-	DEPLETION_COLS, DEPLETION_ROWS, DEPLETION_THRESHOLD, DEPLETION_BURN, depletionField,
+	DEPLETION_COLS, DEPLETION_ROWS, DEPLETION_THRESHOLD, DEPLETION_BURN, depletionField, antiquarkField,
 	MATTER_COLS, MATTER_ROWS, MATTER_UNIT, MATTER_R, matterField,
 	depletionValueAt,
 	matterValueAt, matterUnitAt, densityValueAt, depletedAt,
@@ -279,9 +282,8 @@ function densityAt(w, x, y) {
 	return freeBlob(x, y) + nebulaBlob(x, y, -1) - shadowAt(w, x, y);
 }
 
-function updateDepletionField(w, blend) {
+function updateDepletionTarget(w) {
 	const withRings = !!flux.countRingQuarks;
-	appliedCountRings = withRings;
 	for (let y = 0; y < DEPLETION_ROWS; y++) {
 		const py = w.arenaH * y / (DEPLETION_ROWS - 1);
 		for (let x = 0; x < DEPLETION_COLS; x++) {
@@ -289,8 +291,33 @@ function updateDepletionField(w, blend) {
 			const i = y * DEPLETION_COLS + x;
 			const ringD = withRings ? Math.max(quarkBlob(px, py, true), nebulaBlob(px, py, -1)) : 0;
 			const density = quarkBlob(px, py, false) + ringD;
-			depletionField[i] += (density - depletionField[i]) * blend;
+			// Bounding density keeps even a massive burst from defeating the time smoothing.
+			depletionTarget[i] = Math.min(DEPLETION_DENSITY_CAP, Math.max(0, density - antiquarkField[i]));
 		}
+	}
+}
+
+function depositAntiquarks(x, y, mass) {
+	if (!fluxWorld || mass <= 0) return;
+	const cw = fluxWorld.arenaW / (DEPLETION_COLS - 1);
+	const ch = fluxWorld.arenaH / (DEPLETION_ROWS - 1);
+	const x0 = Math.max(0, Math.ceil((x - QUARK_BLOB_R) / cw));
+	const x1 = Math.min(DEPLETION_COLS - 1, Math.floor((x + QUARK_BLOB_R) / cw));
+	const y0 = Math.max(0, Math.ceil((y - QUARK_BLOB_R) / ch));
+	const y1 = Math.min(DEPLETION_ROWS - 1, Math.floor((y + QUARK_BLOB_R) / ch));
+	for (let gy = y0; gy <= y1; gy++) {
+		const dy = gy * ch - y;
+		for (let gx = x0; gx <= x1; gx++) {
+			const dx = gx * cw - x;
+			antiquarkField[gy * DEPLETION_COLS + gx] += mass * kernel(Math.sqrt(dx * dx + dy * dy), QUARK_BLOB_R);
+		}
+	}
+}
+
+function relaxDepletionField(dt) {
+	const blend = 1 - Math.exp(-dt / DEPLETION_RELAX);
+	for (let i = 0; i < depletionField.length; i++) {
+		depletionField[i] += (depletionTarget[i] - depletionField[i]) * blend;
 	}
 }
 
@@ -338,7 +365,6 @@ function gridValueAt(f, cols, rows, w, x, y) {
 }
 
 function depletionValueAt(w, x, y) {
-	if (!!flux.countRingQuarks !== appliedCountRings) updateDepletionField(w, 1);
 	return gridValueAt(depletionField, DEPLETION_COLS, DEPLETION_ROWS, w, x, y);
 }
 
@@ -486,6 +512,7 @@ function allocQuark() {
 }
 
 function spawnQuark(x, y, vx, vy, r, g, b) {
+	depositAntiquarks(x, y, r + g + b);
 	// Per-step trickles (sizzle contact, generator burn) grow one fresh quark instead of flooding the pool
 	const host = r + g + b < Q_MERGE_MASS ? freshQuarkNear(x, y) : -1;
 	if (host >= 0) {
@@ -929,16 +956,13 @@ function stepFlux(w, dt) {
 	nucCd -= dt;
 	updateNebulae(dt);
 	updateQuarks(w, dt);
-	if (!!flux.countRingQuarks !== appliedCountRings) {
-		updateDepletionField(w, 1);
-		depletionScanT = 0;
-	}
 	depletionScanT += dt;
 	if (depletionScanT >= DEPLETION_SCAN) {
-		updateDepletionField(w, 1 - Math.exp(-depletionScanT / DEPLETION_RELAX));
+		updateDepletionTarget(w);
 		updateMatterField(w);
-		depletionScanT = 0;
+		depletionScanT %= DEPLETION_SCAN;
 	}
+	relaxDepletionField(dt);
 	burnDepletedCircles(w, dt);
 	triggerNebulae(w, dt);
 	triggerVacuum(w, dt);
@@ -1015,10 +1039,13 @@ function resetFlux(w, seed = 0x51f15e) {
 	seedNebula(w, 2);
 	depletionScanT = 0;
 	depletionField.fill(0);
+	depletionTarget.fill(0);
+	antiquarkField.fill(0);
 	matterField.fill(0);
 	matterQx.fill(0);
 	matterQy.fill(0);
-	updateDepletionField(w, 1);
+	updateDepletionTarget(w);
+	depletionField.set(depletionTarget);
 	updateMatterField(w);
 }
 

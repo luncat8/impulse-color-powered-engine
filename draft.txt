@@ -98,6 +98,12 @@ in this zone (mode) symbols should correspond to actual behavior according to ca
 border is low quark field area, slowly adjust shape
 biggest win, constant burn of all circles to quarks
 
+because depletion cause quark flow that cause zone disappears immediately.
+add some virtual particles that creates along with quarks but sit in place and keep zone D (compensate effects of quarks, so call it antiquarks)
+make changes more smooth in time, not instant
+count circles less in calculation depletion zone, currently it still prevent pass circles to depletion zone entirely - need to allow this.
+i recommend change zone slowly with some EMA - this will also help
+
 #### new game mode zone E (editable ship) - circle's sectors by color
 
 in this mode user can choose color schema:

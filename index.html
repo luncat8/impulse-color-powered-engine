@@ -185,44 +185,73 @@ html, body {
 .cbar .bg { background: #38e889; }
 .cbar .bb { background: #4da6ff; }
 .play .cbar i {
-	animation: helpchannels 5s ease-in-out infinite;
+	animation: helpchannels 6s ease-in-out infinite;
 }
 .play .orb {
-	animation: helporb 5s ease-in-out infinite;
+	animation: helporb 6s ease-in-out infinite;
 }
+/* Result units grow from empty instead of fading: the unit fades in as a whole, while its orb
+   scales up and its bars fill from 0 — so the result visibly accumulates as the sources drain. */
 .unit.out {
 	opacity: 0;
-	transform: scale(0.5);
 }
 .play .unit.out {
-	animation: helpresult 5s ease-in-out infinite;
+	animation: helpresult 6s ease-in-out infinite;
+}
+.play .unit.out .orb {
+	animation: helpgrow 6s ease-in-out infinite;
 }
 .play .unit.gone {
-	animation: helpgone 5s ease-in-out infinite;
+	animation: helpgone 6s ease-in-out infinite;
 }
-.play .spark {
-	animation: sparkpop 5s ease-in-out infinite;
+.play .quarks i {
+	animation: quarkburst 6s ease-in-out infinite;
 }
+/* Shared timeline so every part of a rule stays in lockstep:
+   0–14% settle, 14–46% reaction (drain / grow / burst), 46–100% hold at the result.
+   The loop restart is the reset: forward-only, no rewind (a backwards drain reads as un-reacting). */
 @keyframes helpchannels {
-	0% { width: var(--w0); }
-	10%, 100% { width: var(--w1); }
+	0%, 14% { width: var(--w0); }
+	46%, 100% { width: var(--w1); }
 }
 @keyframes helporb {
-	0% { width: var(--d0); height: var(--d0); background: var(--c0); }
-	10%, 100% { width: var(--d1); height: var(--d1); background: var(--c1); }
+	0%, 14% { width: var(--d0); height: var(--d0); background: var(--c0); }
+	46%, 100% { width: var(--d1); height: var(--d1); background: var(--c1); }
 }
 @keyframes helpresult {
-	0%, 10% { opacity: 0; transform: scale(0.5); }
-	22%, 100% { opacity: 1; transform: scale(1); }
+	0%, 14% { opacity: 0; }
+	46%, 100% { opacity: 1; }
+}
+@keyframes helpgrow {
+	0%, 14% { transform: scale(0.15); }
+	46%, 100% { transform: scale(1); }
 }
 @keyframes helpgone {
-	0%, 5% { opacity: 1; }
-	15%, 100% { opacity: 0; }
+	0%, 14% { opacity: 1; }
+	46%, 100% { opacity: 0; }
 }
-@keyframes sparkpop {
-	0%, 6% { transform: scale(0.3); opacity: 0.15; }
-	16% { transform: scale(1.6); opacity: 1; }
-	26%, 100% { transform: scale(1); opacity: 1; }
+@keyframes quarkburst {
+	0%, 14% { transform: translate(0, 0) scale(0.3); opacity: 0; }
+	30% { transform: translate(var(--qx), var(--qy)) scale(1.25); opacity: 1; }
+	46%, 100% { transform: translate(var(--qx), var(--qy)) scale(1); opacity: 0.92; }
+}
+.quarks {
+	position: relative;
+	display: inline-block;
+	width: 16px;
+	height: 16px;
+	flex: none;
+}
+.quarks i {
+	position: absolute;
+	left: 5.5px;
+	top: 5.5px;
+	width: 5px;
+	height: 5px;
+	border-radius: 50%;
+	background: var(--qc);
+	box-shadow: 0 0 5px var(--qc);
+	opacity: 0;
 }
 .wheelrow {
 	display: flex;
@@ -242,12 +271,6 @@ html, body {
 .op {
 	color: #7d91b5;
 	font-size: 12px;
-}
-.spark {
-	display: inline-block;
-	color: #ffe28a;
-	font-size: 14px;
-	text-shadow: 0 0 6px #ffcf4a;
 }
 .cap {
 	color: #8fa3c7;

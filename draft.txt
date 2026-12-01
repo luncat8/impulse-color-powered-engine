@@ -126,6 +126,10 @@ on click open help drawer with zones list and list visual representation of rule
 it visually show how color subtracted from both.
 with color bars or with sectors or animated reaction with changing colors
 
+improve Help animation. 
+it should show result increasing along source decreasing. also better visualize creation of quarks as pile of particles  or something easy to understand
+
+play rule cycles forward-only with instant reset after timeout.
 
 #### deferred
 

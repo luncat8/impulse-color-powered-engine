@@ -37,14 +37,14 @@ hud.init(getById, world, engine, flux, () => {}, help);
 
 const body = domMap.get('ui_help_body').innerHTML;
 const rules = body.split('class="rule"').length - 1;
-const sparks = body.split('class="spark"').length - 1;
+const sparks = body.split('class="quarks"').length - 1;
 const bounces = body.split('<span class="op">↔</span>').length - 1;
 assert(rules === 13, `expected 13 rule diagrams, got ${rules}`);
 // annihilations: A 2, B 1, C 2, plus the D burn row; the D +/− pair merges instead
 assert(sparks === 6, `expected 6 quark bursts (5 annihilations + burn), got ${sparks}`);
 assert(bounces === 1, `expected one inert bounce, got ${bounces}`);
 const dRule = help.ruleHtml({ zone: world.ZONE_D, a: [6, 2, 2, 1], b: [2, 2, 5, 2] });
-assert(!dRule.includes('spark') && dRule.includes('R 8 · G 4 · B 7'), 'zone D must merge opposite symbols into the larger');
+assert(!dRule.includes('quarks') && dRule.includes('R 8 · G 4 · B 7'), 'zone D must merge opposite symbols into the larger');
 const bRule = help.ruleHtml({ zone: world.ZONE_B, a: [6, 1, 1, 0], b: [1, 2, 5, 0] });
 assert(bRule.includes('R 5 · G 0 · B 0') && bRule.includes('R 0 · G 1 · B 4'), 'zone B R⇄B must leave unshared remainders');
 const neutralRule = help.ruleHtml({ zone: world.ZONE_B, a: [2, 1, 1, 0], b: [2, 6, 2, 0] });
@@ -62,10 +62,12 @@ assert(drains >= 20, `annihilation and losers must drain bars on both sides, got
 assert(body.split('class="unit in loop"').length - 1 === 1, 'zone D burn row must loop its drain');
 
 const css = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
-for (const name of ['helpchannels', 'helporb', 'helpresult', 'helpgone', 'sparkpop']) {
-	assert(css.includes(`animation: ${name} 5s ease-in-out infinite;`), `${name} must repeat every five seconds`);
+for (const name of ['helpchannels', 'helporb', 'helpresult', 'helpgone', 'quarkburst']) {
+	assert(css.includes(`animation: ${name} 6s ease-in-out infinite;`), `${name} must repeat every six seconds`);
 	assert(css.includes(`@keyframes ${name}`), `${name} needs its reset keyframes`);
 }
+assert(css.includes('46%, 100%'), 'every part must hold its result until the loop restarts');
+assert(!css.includes('58%'), 'forward-only: no rewind segment between hold and restart');
 assert(!css.includes('transition: width 0.7s'), 'one-shot bar transitions must not override the loop');
 assert(body.includes('antiquarks'), 'D help must explain the stationary compensation');
 

@@ -86,7 +86,9 @@ function helpCss(c) {
 }
 
 // One orb with its R/G/B channel bars. fc is the post-reaction color: bars and orb animate from
-// c to fc once the drawer gains .play; fc null keeps the unit static. rowMax scales bars within a row.
+// c to fc once the drawer gains .play; fc null keeps the unit static. rowMax scales bars within a
+// row. 'out' units are results that grow from empty — their bars start at 0 and the orb scales up,
+// so the result visibly accumulates while the sources drain.
 function helpUnit(zone, c, fc, rowMax, cls) {
 	const w = help.worldRef;
 	const m = c[0] + c[1] + c[2];
@@ -99,10 +101,12 @@ function helpUnit(zone, c, fc, rowMax, cls) {
 	const d0 = Math.round(HELP_ORB_SCALE * Math.sqrt(m) + HELP_ORB_BASE);
 	const mf = fc ? fc[0] + fc[1] + fc[2] : m;
 	const d1 = fc ? Math.max(4, Math.round(HELP_ORB_SCALE * Math.sqrt(mf) + HELP_ORB_BASE)) : d0;
+	const isOut = cls.indexOf('out') >= 0;
 	let bars = '';
 	for (let k = 0; k < 3; k++) {
-		const w0 = Math.min(100, 100 * c[k] / rowMax).toFixed(1);
-		const w1 = fc ? Math.min(100, 100 * fc[k] / rowMax).toFixed(1) : w0;
+		const full = Math.min(100, 100 * c[k] / rowMax).toFixed(1);
+		const w0 = isOut ? '0' : full;
+		const w1 = fc ? Math.min(100, 100 * fc[k] / rowMax).toFixed(1) : full;
 		bars += '<i class="' + HELP_BAR_CLS[k] + '" style="--w0:' + w0 + '%;--w1:' + w1 + '%"></i>';
 	}
 	const gone = fc && mf < w.MIN_MASS ? ' gone' : '';
@@ -136,6 +140,23 @@ function helpOp(ch) {
 	return '<span class="op">' + ch + '</span>';
 }
 
+// Quark shower from an annihilation or burn: dots burst out of the contact point and settle into a
+// loose pile, matching the arena's sideways cone emission (flux.onAnnihilate). Count scales with the
+// drained payload (payload/2, floored at a visible pile) so the drawer can't drift from the physics.
+function helpQuarks(color, payload) {
+	let n = Math.max(3, Math.min(6, Math.round(payload / 2)));
+	let s = '';
+	const R = 6;
+	for (let k = 0; k < n; k++) {
+		const a = -Math.PI * 0.6 + k * (Math.PI * 1.2 / Math.max(1, n - 1));
+		const rr = R * (0.6 + 0.4 * ((k % 3) / 2));
+		const x = (Math.cos(a) * rr).toFixed(1);
+		const y = (Math.sin(a) * rr).toFixed(1);
+		s += '<i style="--qx:' + x + 'px;--qy:' + y + 'px;--qc:' + color + '"></i>';
+	}
+	return '<span class="quarks">' + s + '</span>';
+}
+
 function ruleCaption(rel) {
 	const w = help.worldRef;
 	if (rel === w.REL_OPPOSITE) return 'annihilate — shared color drains from both sides and bursts into quarks';
@@ -156,9 +177,11 @@ function helpRuleHtml(rule) {
 	let result = '';
 	if (rel === w.REL_OPPOSITE) {
 		const rem = helpShared(a, b);
+		const drain = [a[0] - rem[0][0], a[1] - rem[0][1], a[2] - rem[0][2]];
+		const drainSum = drain[0] + drain[1] + drain[2];
 		const rowMax = rowMaxOf(a, b);
 		pair = helpUnit(zone, a, rem[0], rowMax, 'in') + op + helpUnit(zone, b, rem[1], rowMax, 'in');
-		result = helpOp('=') + '<span class="spark">✦</span>' +
+		result = helpOp('=') + helpQuarks(helpCss(drain), drainSum) +
 			helpUnit(zone, rem[0], null, rowMax, 'out') + helpUnit(zone, rem[1], null, rowMax, 'out');
 	} else if (rel === w.REL_INERT) {
 		const rowMax = rowMaxOf(a, b);
@@ -180,7 +203,8 @@ function burnRuleHtml() {
 	const big = [5, 3, 2, 0];
 	const small = [3.5, 2.1, 1.4, 0];
 	return '<div class="rule"><div class="eq">' + helpUnit(3, big, small, rowMaxOf(big), 'in loop') +
-		helpOp('→') + '<span class="spark">✦</span></div><div class="cap">burns into quarks while inside</div></div>';
+		helpOp('→') + helpQuarks(helpCss(big), big[0] + big[1] + big[2]) +
+		'</div><div class="cap">burns into quarks while inside</div></div>';
 }
 
 function helpWheelHtml() {
@@ -220,8 +244,9 @@ function zoneSectionHtml(z) {
 
 function helpIntroHtml() {
 	return '<p class="intro">The zone under a contact point decides what two touching circles do. ' +
-		'Every orb carries its R/G/B bars: annihilation drains the shared channel from both sides at once, ' +
-		'absorption drains the loser into the winner. Your ship wins ties between equal symbols.</p>';
+		'Every orb carries its R/G/B bars: annihilation drains the shared channel from both sides at once ' +
+		'and bursts it into a shower of quarks, absorption drains the loser into the winner. ' +
+		'Your ship wins ties between equal symbols.</p>';
 }
 
 function syncHelpClass() {
